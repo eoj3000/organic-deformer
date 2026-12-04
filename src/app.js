@@ -858,7 +858,8 @@ $('#prsel').addEventListener('change',e=>{PR.id=e.target.value;savePR();renderPr
 for(const k of ['x','y','z'])$('#pr'+k).addEventListener('change',e=>{const v=+e.target.value;if(v>=20&&v<=2000){PR[k]=v;savePR()}else e.target.value=PR[k]});
 $('#unit').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b)return;UNIT=b.dataset.u;try{localStorage.setItem('orgdef.unit',UNIT)}catch(err){}renderPrinters();renderDetail();showMeas();rKey=''});
 $('#lang').addEventListener('click',e=>{const b=e.target.closest('[data-lang]');if(!b||b.dataset.lang===LANG)return;LANG=b.dataset.lang;try{localStorage.setItem('orgdef.lang',LANG)}catch(err){}
- applyStatic();renderPresets();renderPrinters();renderAll();showMeas();rKey='';req();if($('#expd').style.display==='grid'&&base)runCheck()});
+ for(const f of [applyStatic,renderPresets,renderPrinters,renderAll,showMeas])try{f()}catch(err){console.error(err)}
+ rKey='';req();if($('#expd').style.display==='grid'&&base)runCheck()});
 if(!PRINTERS.some(p=>p.id===PR.id))PR.id='x2d';
 applyStatic();renderPrinters();
 seedAll();renderPresets();renderAll();commit();
