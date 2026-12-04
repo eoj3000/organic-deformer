@@ -10,6 +10,34 @@ import {edgeCheck, voxelize, thinMask, remesh, surfaceStats} from './printcheck.
 window.__od = true;
 {
 const $ = s => document.querySelector(s);
+let LANG=(()=>{try{const v=localStorage.getItem('orgdef.lang');if(v)return v}catch(e){}return (navigator.language||'de').toLowerCase().startsWith('de')?'de':'en'})();
+let UNIT=(()=>{try{const v=localStorage.getItem('orgdef.unit');if(v)return v}catch(e){}return 'mm'})();
+const L=(de,en)=>LANG==='de'?de:en;
+const LOC=()=>LANG==='de'?'de-DE':'en-US';
+const DICT={'Verdrehen':'Twist','Windet das Objekt um die eigene Achse.':'Twists the object around its own axis.','Winkel':'Angle',
+'Biegen':'Bend','Krümmt das Objekt wie einen Ast.':'Bends the object like a branch.','Stärke':'Strength','Richtung':'Direction',
+'Schief':'Lean','Kippt das Objekt nach oben hin weg.':'Tilts the object as it rises.','Neigung':'Tilt',
+'Form':'Shape','Oben schmaler oder breiter, dazu ein Bauch.':'Narrower or wider at the top, plus a belly.','Oben schmal ↔ breit':'Top narrow ↔ wide','Bauch':'Belly','Bauch-Höhe':'Belly height',
+'Verzerren':'Stretch','Oval breitziehen. Gegenläufig: oben anders als unten.':'Stretch into an oval. Counter: top differs from bottom.','Breitziehen':'Stretch','Gegenläufig':'Counter',
+'Organisch':'Organic','Beulen und Dellen. Mit „Spitz“ Grate wie bei Fels.':'Bumps and dents. "Sharp" turns them into rock-like ridges.','Beulen\u00adgröße':'Bump size','Rund ↔ Spitz':'Round ↔ Sharp','Detail':'Detail',
+'Stacheln':'Spikes','Spitzen aus der Oberfläche – von Kaktus bis Horn.':'Spikes growing from the surface – from cactus to horn.','Anzahl':'Count','Länge':'Length','Dicke':'Thickness','Spitze rund':'Round tip','Unregel\u00admäßig':'Irregular','Krümmung':'Curve','Oben':'Up','Unten':'Down','Zufällig':'Random',
+'Welle':'Wave','Schwingt über die Höhe hin und her.':'Swings back and forth along the height.','Ausschlag':'Amplitude','Wellen':'Waves',
+'Schmelzen':'Melt','Sackt nach unten und läuft unten breit.':'Sags down and spreads at the base.',
+'Glätten':'Smooth','Rundet Kanten ab (rechnet beim Loslassen).':'Rounds off edges (computed on release).',
+'Leicht gewachsen':'Slightly grown','Treibholz':'Driftwood','Geschmolzen':'Melted','Kaktus':'Cactus','Hörner':'Horns','Fels':'Rock','Cartoon-wackelig':'Cartoon wobble',
+'Weiß':'White','Schwarz':'Black','Rot':'Red','Messing':'Brass','Grau':'Gray',
+'Toleranz':'Tolerance','Übergang':'Transition','Ø Bohrung':'Bore Ø','Tiefe':'Depth','Eigene Maße':'Custom size'};
+const tr=x=>LANG==='de'?x:(DICT[x]||x);
+const fmtN=(v,d=1)=>(+v).toLocaleString(LOC(),{maximumFractionDigits:d});
+const fmtL=mm=>UNIT==='in'?fmtN(mm/25.4,Math.abs(mm)<25.4?3:2)+' in':fmtN(mm,1)+' mm';
+const fmtA=a=>UNIT==='in'?fmtN(a/645.16,2)+' in²':fmtN(a,0)+' mm²';
+const fmtV3=v=>UNIT==='in'?fmtN(v/16387.064,3)+' in³':fmtN(v,1)+' mm³';
+const PRINTERS=[{id:'x2d',n:'Bambu Lab X2D',x:256,y:256,z:260},{id:'h2d',n:'Bambu Lab H2D',x:325,y:320,z:325},{id:'x1',n:'Bambu Lab X1 / P1 / P2S / A1',x:256,y:256,z:256},{id:'a1m',n:'Bambu Lab A1 mini',x:180,y:180,z:180},
+ {id:'core1',n:'Prusa CORE One',x:250,y:220,z:270},{id:'mk4',n:'Prusa MK4 / MK4S',x:250,y:210,z:220},{id:'xl',n:'Prusa XL',x:360,y:360,z:360},
+ {id:'e3v3',n:'Creality Ender-3 V3 / V3 SE',x:220,y:220,z:250},{id:'e3v3p',n:'Creality Ender-3 V3 Plus',x:300,y:300,z:330},{id:'k2',n:'Creality K2',x:260,y:260,z:260},{id:'k2pro',n:'Creality K2 Pro',x:300,y:300,z:300},{id:'k2p',n:'Creality K2 Plus',x:350,y:350,z:350},
+ {id:'custom',n:'Eigene Maße',x:256,y:256,z:256}];
+let PR=(()=>{try{const v=JSON.parse(localStorage.getItem('orgdef.printer'));if(v&&v.id)return v}catch(e){}return {id:'x2d',x:256,y:256,z:256}})();
+function bed(){const p=PRINTERS.find(q=>q.id===PR.id)||PRINTERS[0];return p.id==='custom'?{n:tr(p.n),x:+PR.x||256,y:+PR.y||256,z:+PR.z||256}:{n:p.n,x:p.x,y:p.y,z:p.z}}
 let M=null, base=null, sm={key:'',pos:null}, dirty=false;
 const tick = () => new Promise(r => setTimeout(r, 40));
 
@@ -150,7 +178,7 @@ function zoneW(y,H,zb,zt,fade){return (zb>0?sm01((y-zb)/fade):1)*(zt>0?sm01((H-z
 /* ---------- Szene ---------- */
 const stage=$('#stage');
 let renderer;
-try{renderer=new THREE.WebGLRenderer({antialias:true})}catch(e){$('#toast').textContent='3D-Darstellung (WebGL) ist in diesem Browser ausgeschaltet. Bitte in Safari oder Chrome mit aktivierter Hardware-Beschleunigung öffnen.';$('#toast').classList.add('show');throw e}
+try{renderer=new THREE.WebGLRenderer({antialias:true})}catch(e){$('#toast').textContent=L('3D-Darstellung (WebGL) ist in diesem Browser ausgeschaltet. Bitte in Safari oder Chrome mit aktivierter Hardware-Beschleunigung öffnen.','3D rendering (WebGL) is turned off in this browser. Please open the app in Safari or Chrome with hardware acceleration enabled.');$('#toast').classList.add('show');throw e}
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
@@ -202,14 +230,14 @@ function updateMat(){
 /* Maßleisten (Bildschirm) */
 const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.id='rulers';stage.appendChild(svg);
 let showRuler=true,LB=null,rKey='',defN=0;
-function niceStep(e){for(const s of [1,2,5,10,20,50,100,200,500])if(e/s<=30)return s;return 1000}
+function niceStep(e){for(const s of UNIT==='in'?[.05,.1,.25,.5,1,2,5,10,20]:[1,2,5,10,20,50,100,200,500])if(e/s<=30)return s;return UNIT==='in'?50:1000}
 function updateRuler(mn,mx){LB={mn:mn.slice(),mx:mx.slice()};defN++}
 const _p=new THREE.Vector3(),_d=new THREE.Vector3();
 function toS(x,y,z,W,H){_p.set(x,y,z).project(camera);return[(_p.x*.5+.5)*W,(-_p.y*.5+.5)*H,_p.z]}
-const fmm=v=>v.toLocaleString('de-DE',{maximumFractionDigits:1})+' mm';
+const fmm=fmtL;
 function drawRulers(){
  const W=stage.clientWidth,Hs=stage.clientHeight;
- const key=[camera.position.x,camera.position.y,camera.position.z,controls.target.y,W,Hs,defN,showRuler,showOrig].map(v=>typeof v==='number'?v.toFixed(2):v).join('|');
+ const key=[camera.position.x,camera.position.y,camera.position.z,controls.target.y,W,Hs,defN,showRuler,showOrig,LANG,UNIT].map(v=>typeof v==='number'?v.toFixed(2):v).join('|');
  if(key===rKey)return;rKey=key;
  if(!showRuler||showOrig||!base||!LB){svg.innerHTML='';return}
  const sr=stage.getBoundingClientRect(),vr=$('#view').getBoundingClientRect(),br=$('#bar').getBoundingClientRect();
@@ -223,22 +251,22 @@ function drawRulers(){
  let o='';const ink='#2b241d';
  const hE=mx[1]-mn[1],wE=hi-lo;
  if(pB[2]<1&&pT[2]<1&&hE>0){
-  const ppm=(pB[1]-pT[1])/hE,s=niceStep(hE);
+  const U=UNIT==='in'?25.4:1,eU=hE/U,ppm=(pB[1]-pT[1])/eU,s=niceStep(eU);
   o+=`<line x1="${pT[0]}" y1="${pT[1]}" x2="${Vx}" y2="${pT[1]}" class="ext"/><line x1="${pB[0]}" y1="${pB[1]}" x2="${Vx}" y2="${pB[1]}" class="ext"/>`;
   o+=`<line x1="${Vx}" y1="${pT[1]}" x2="${Vx}" y2="${pB[1]}" class="ax"/>`;
-  if(s*ppm>=4)for(let k=0;k*s<=hE+1e-6;k++){const y=pB[1]-k*s*ppm,mj=k%5===0;o+=`<line x1="${Vx}" y1="${y}" x2="${Vx-(mj?12:6)}" y2="${y}" class="tk"/>`;
-   if(mj&&k&&s*ppm*5>=26)o+=`<text x="${Vx-15}" y="${y+4}" text-anchor="end" class="nm">${k*s}</text>`}
+  if(s*ppm>=4)for(let k=0;k*s<=eU+1e-6;k++){const y=pB[1]-k*s*ppm,mj=k%5===0;o+=`<line x1="${Vx}" y1="${y}" x2="${Vx-(mj?12:6)}" y2="${y}" class="tk"/>`;
+   if(mj&&k&&s*ppm*5>=26)o+=`<text x="${Vx-15}" y="${y+4}" text-anchor="end" class="nm">${fmtN(k*s,2)}</text>`}
   o+=`<line x1="${Vx-14}" y1="${pT[1]}" x2="${Vx+6}" y2="${pT[1]}" class="ax"/><line x1="${Vx-14}" y1="${pB[1]}" x2="${Vx+6}" y2="${pB[1]}" class="ax"/>`;
-  const my=(pT[1]+pB[1])/2;o+=`<text x="${Vx+19}" y="${my}" transform="rotate(-90 ${Vx+19} ${my})" text-anchor="middle" class="tt">Höhe ${fmm(hE)}</text>`;
+  const my=(pT[1]+pB[1])/2;o+=`<text x="${Vx+19}" y="${my}" transform="rotate(-90 ${Vx+19} ${my})" text-anchor="middle" class="tt">${L('Höhe','Height')} ${fmm(hE)}</text>`;
  }
  if(pL[2]<1&&pR[2]<1&&wE>0){
-  const x0=Math.min(pL[0],pR[0]),x1=Math.max(pL[0],pR[0]),ppm=(x1-x0)/wE,s=niceStep(wE);
+  const x0=Math.min(pL[0],pR[0]),x1=Math.max(pL[0],pR[0]),U=UNIT==='in'?25.4:1,eU=wE/U,ppm=(x1-x0)/eU,s=niceStep(eU);
   o+=`<line x1="${x0}" y1="${Math.min(pB[1],Hy)}" x2="${x0}" y2="${Hy}" class="ext"/><line x1="${x1}" y1="${Math.min(pB[1],Hy)}" x2="${x1}" y2="${Hy}" class="ext"/>`;
   o+=`<line x1="${x0}" y1="${Hy}" x2="${x1}" y2="${Hy}" class="ax"/>`;
-  if(s*ppm>=4)for(let k=0;k*s<=wE+1e-6;k++){const x=x0+k*s*ppm,mj=k%5===0;o+=`<line x1="${x}" y1="${Hy}" x2="${x}" y2="${Hy-(mj?12:6)}" class="tk"/>`;
-   if(mj&&k&&s*ppm*5>=30)o+=`<text x="${x}" y="${Hy-16}" text-anchor="middle" class="nm">${k*s}</text>`}
+  if(s*ppm>=4)for(let k=0;k*s<=eU+1e-6;k++){const x=x0+k*s*ppm,mj=k%5===0;o+=`<line x1="${x}" y1="${Hy}" x2="${x}" y2="${Hy-(mj?12:6)}" class="tk"/>`;
+   if(mj&&k&&s*ppm*5>=30)o+=`<text x="${x}" y="${Hy-16}" text-anchor="middle" class="nm">${fmtN(k*s,2)}</text>`}
   o+=`<line x1="${x0}" y1="${Hy-14}" x2="${x0}" y2="${Hy+6}" class="ax"/><line x1="${x1}" y1="${Hy-14}" x2="${x1}" y2="${Hy+6}" class="ax"/>`;
-  o+=`<text x="${(x0+x1)/2}" y="${Hy+22}" text-anchor="middle" class="tt">Breite ${fmm(wE)}</text>`;
+  o+=`<text x="${(x0+x1)/2}" y="${Hy+22}" text-anchor="middle" class="tt">${L('Breite','Width')} ${fmm(wE)}</text>`;
  }
  svg.setAttribute('viewBox',`0 0 ${W} ${Hs}`);svg.innerHTML=o;
 }
@@ -312,7 +340,7 @@ function ensureMesh(){
  meshKey=want;
 }
 async function rebuild(fit){
- busy('Netz wird verfeinert …');await tick();
+ busy(L('Netz wird verfeinert …','Refining mesh …'));await tick();
  try{
   const o=orient(M.raw,(M.zUp?1:0)+S.flip);
   geoO.dispose();geoO=new THREE.BufferGeometry();geoO.setAttribute('position',new THREE.BufferAttribute(o.pos,3));geoO.setIndex(new THREE.BufferAttribute(M.idx,1));geoO.computeVertexNormals();
@@ -325,7 +353,7 @@ async function rebuild(fit){
   if(fit)fitScene(o.H,o.D);
   $('#drop').style.display='none';
   deform();syncView();
- }catch(e){console.error(e);toast('Das Netz konnte nicht aufbereitet werden.')}
+ }catch(e){console.error(e);toast(L('Das Netz konnte nicht aufbereitet werden.','The mesh could not be prepared.'))}
  unbusy();
 }
 let spC={k1:'',k2:'',lists:null,D:null},siteC={k:'',sites:null};
@@ -442,8 +470,8 @@ function updateDisplay(out){
  for(let i=0;i<Nm.length;i+=3){const l=Math.hypot(Nm[i],Nm[i+1],Nm[i+2])||1;Nm[i]/=l;Nm[i+1]/=l;Nm[i+2]/=l}
  geoV.attributes.position.needsUpdate=true;geoV.attributes.normal.needsUpdate=true;geoV.computeBoundingSphere();
  for(let p=0;p<pairs.length;p+=2){const a=3*pairs[p],b=3*pairs[p+1],d=tn[a]*tn[b]+tn[a+1]*tn[b+1]+tn[a+2]*tn[b+2];if(d<-.8&&d<fN[a]*fN[b]+fN[a+1]*fN[b+1]+fN[a+2]*fN[b+2]-1){let q=I[b];if(q===I[a]||q===I[a+1]||q===I[a+2])q=I[b+1];if(q===I[a]||q===I[a+1]||q===I[a+2])q=I[b+2];const pa=3*I[a],pq=3*q;if((out[pq]-out[pa])*tn[a]+(out[pq+1]-out[pa+1])*tn[a+1]+(out[pq+2]-out[pa+2])*tn[a+2]>0)flips++}}
- const wn=$('#warn');if(flips>=5&&!(autoFix&&quick)){wn.textContent=`Hinweis: ${flips.toLocaleString('de-DE')} Stellen überschneiden sich. Beim Export werden sie automatisch zu einer geschlossenen, druckbaren Form verschmolzen.`;wn.style.display='block'}else wn.style.display='none';
- const fx=$('#fixinfo');if(fx&&!quick)fx.textContent=autoFix&&fixInfo.before?`${(fixInfo.before-Math.min(fixInfo.before,flips)).toLocaleString('de-DE')} Faltstellen automatisch geglättet`:'';
+ const wn=$('#warn');if(flips>=5&&!(autoFix&&quick)){wn.textContent=L(`Hinweis: ${flips.toLocaleString(LOC())} Stellen überschneiden sich. Beim Export werden sie automatisch zu einer geschlossenen, druckbaren Form verschmolzen.`,`Note: ${flips.toLocaleString(LOC())} spots intersect. On export they are merged automatically into one closed, printable shape.`);wn.style.display='block'}else wn.style.display='none';
+ const fx=$('#fixinfo');if(fx&&!quick)fx.textContent=autoFix&&fixInfo.before?L(`${(fixInfo.before-Math.min(fixInfo.before,flips)).toLocaleString(LOC())} Faltstellen automatisch geglättet`,`${(fixInfo.before-Math.min(fixInfo.before,flips)).toLocaleString(LOC())} folds smoothed automatically`):'';
 }
 function smoothed(){
  const amt=S.fx.smooth.on?S.fx.smooth.amount|0:0, key=amt+'|'+S.zb+'|'+S.zt+'|'+base.pos.length+'|'+wpC.k;protWeights();
@@ -505,9 +533,9 @@ function deform(){
   for(let i=0;i<out.length;i+=3){const x=out[i],y=out[i+1],z=out[i+2];if(x<mn[0])mn[0]=x;if(x>mx[0])mx[0]=x;if(y<mn[1])mn[1]=y;if(y>mx[1])mx[1]=y;if(z<mn[2])mn[2]=z;if(z>mx[2])mx[2]=z}}
  fixInfo=autoFix&&!quick?repairFolds(out,P):{before:0,after:0};
  updateDisplay(out);updateColors();updateRuler(mn,mx);
- const fm=v=>v.toLocaleString('de-DE',{maximumFractionDigits:1});
- $('#meas').innerHTML=`B ${fm(mx[0]-mn[0])} × T ${fm(mx[2]-mn[2])} × H ${fm(mx[1]-mn[1])} mm<small>${(base.idx.length/3).toLocaleString('de-DE')} Dreiecke</small>`;
+ LM={w:mx[0]-mn[0],d:mx[2]-mn[2],h:mx[1]-mn[1]};showMeas();
 }
+let LM=null;function showMeas(){if(!LM||!base){$('#meas').textContent='–';return}$('#meas').innerHTML=`${L('B','W')} ${fmtL(LM.w)} × ${L('T','D')} ${fmtL(LM.d)} × H ${fmtL(LM.h)}<small>${(base.idx.length/3).toLocaleString(LOC())} ${L('Dreiecke','triangles')}</small>`}
 function req(){if(!dirty){dirty=true;requestAnimationFrame(()=>{dirty=false;deform()})}}
 
 /* ---------- Laden ---------- */
@@ -518,61 +546,62 @@ function collect(g){
 }
 async function openFile(file){
  const ext=(file.name.split('.').pop()||'').toLowerCase();
- if(!['stl','obj','3mf'].includes(ext)){toast('Bitte eine STL-, OBJ- oder 3MF-Datei wählen.');return}
- busy('Datei wird gelesen …');await tick();
+ if(!['stl','obj','3mf'].includes(ext)){toast(L('Bitte eine STL-, OBJ- oder 3MF-Datei wählen.','Please choose an STL, OBJ or 3MF file.'));return}
+ busy(L('Datei wird gelesen …','Reading file …'));await tick();
  try{
   let soup,zUp=true;
   if(ext==='stl')soup=new STLLoader().parse(await file.arrayBuffer()).attributes.position.array;
   else if(ext==='obj'){soup=collect(new OBJLoader().parse(await file.text()));zUp=false}
   else{try{soup=collect(new ThreeMFLoader().parse(await file.arrayBuffer()))}catch(e){throw new Error('3mf')}}
   if(!soup||soup.length<9)throw new Error(ext==='3mf'?'3mf':'leer');
-  busy('Netz wird vorbereitet …');await tick();
+  busy(L('Netz wird vorbereitet …','Preparing mesh …'));await tick();
   const w=weld(soup);M={name:file.name.replace(/\.[^.]+$/,''),raw:w.pos,idx:w.idx,zUp};
-  S.flip=0;showOrig=false;const hadProt=loadProt();await rebuild(true);commit();renderTiles();renderDetail();if(hadProt)toast('Gespeicherter Schutz für diese Datei wiederhergestellt');
+  S.flip=0;showOrig=false;const hadProt=loadProt();await rebuild(true);commit();renderTiles();renderDetail();if(hadProt)toast(L('Gespeicherter Schutz für diese Datei wiederhergestellt','Saved protection restored for this file'));
  }catch(e){console.error(e);unbusy();
-  toast(e.message==='3mf'?'Diese 3MF-Datei ließ sich nicht lesen. Tipp: in Bambu Studio als STL exportieren.':'Die Datei konnte nicht gelesen werden.')}
+  toast(e.message==='3mf'?L('Diese 3MF-Datei ließ sich nicht lesen. Tipp: in Bambu Studio als STL exportieren.','This 3MF file could not be read. Tip: export it as STL from your slicer.'):L('Die Datei konnte nicht gelesen werden.','The file could not be read.'))}
 }
 async function loadDemo(){
- busy('Beispiel wird erstellt …');await tick();
+ busy(L('Beispiel wird erstellt …','Creating example …'));await tick();
  const g=new THREE.CylinderGeometry(30,38,130,6,1).toNonIndexed();
- const w=weld(g.attributes.position.array);M={name:'Beispiel-Prisma',raw:w.pos,idx:w.idx,zUp:false};
+ const w=weld(g.attributes.position.array);M={name:L('Beispiel-Prisma','Example-prism'),raw:w.pos,idx:w.idx,zUp:false};
  S.flip=0;loadProt();await rebuild(true);
  if(!Object.values(S.fx).some(f=>f.on))applyPreset(PRESETS[0],true);
  commit();
 }
 
 /* ---------- Oberfläche ---------- */
-const fmtV=(v,p)=>p.full&&+v>=p.max?'voll':(+v).toLocaleString('de-DE',{maximumFractionDigits:1})+(p.u?(p.u==='%'?' %':p.u):'');
+const fmtV=(v,p)=>p.full&&+v>=p.max?L('voll','full'):p.u===' mm'?fmtL(+v):(+v).toLocaleString(LOC(),{maximumFractionDigits:1})+(p.u?(p.u==='%'?' %':p.u):'');
 function protActive(){return S.zb>0||S.zt>0||S.prot.cyl||(PF&&PF.some(x=>x))}
 function renderTiles(){
- $('#tiles').innerHTML=FX.map(f=>`<button class="tile${S.fx[f.id].on?' on':''}${sel===f.id?' sel':''}" data-id="${f.id}" aria-pressed="${sel===f.id}">${ICON[f.id]}<span>${f.n}</span><i class="lamp"></i></button>`).join('')+
-  `<button class="tile tprot${protActive()?' on':''}${sel==='protect'?' sel':''}" data-id="protect" aria-pressed="${sel==='protect'}">${ICON.protect}<span>Schützen</span>${S.prot.locked?`<i class="tlock">${ICON.lockC}</i>`:'<i class="lamp"></i>'}</button>`;
+ $('#tiles').innerHTML=FX.map(f=>`<button class="tile${S.fx[f.id].on?' on':''}${sel===f.id?' sel':''}" data-id="${f.id}" aria-pressed="${sel===f.id}">${ICON[f.id]}<span>${tr(f.n)}</span><i class="lamp"></i></button>`).join('')+
+  `<button class="tile tprot${protActive()?' on':''}${sel==='protect'?' sel':''}" data-id="protect" aria-pressed="${sel==='protect'}">${ICON.protect}<span>${L('Schützen','Protect')}</span>${S.prot.locked?`<i class="tlock">${ICON.lockC}</i>`:'<i class="lamp"></i>'}</button>`;
  updateCylVis();if(base)updateColors();
 }
 const PP={tol:{l:'Toleranz',min:2,max:60,u:'°'},trans:{l:'Übergang',min:0,max:20,s:.5,u:' mm'},dia:{l:'Ø Bohrung',min:5,max:150,s:.5,u:' mm'},depth:{l:'Tiefe',min:2,max:260,s:1,u:' mm'}};
-function protRow(k){const p=PP[k];return `<label class="row r2"><span>${p.l}</span><input type="range" min="${p.min}" max="${p.max}" step="${p.s||1}" value="${S.prot[k]}" data-pk="${k}"><em data-o="${k}">${fmtV(S.prot[k],p)}</em></label>`}
+function protRow(k){const p=PP[k];return `<label class="row r2"><span>${tr(p.l)}</span><input type="range" min="${p.min}" max="${p.max}" step="${p.s||1}" value="${S.prot[k]}" data-pk="${k}"><em data-o="${k}">${fmtV(S.prot[k],p)}</em></label>`}
 function zoneRow(k,l){const zmax=base0?Math.max(1,Math.round(base0.H/2)):60;return `<label class="row r2"><span>${l}</span><input type="range" min="0" max="${zmax}" step="0.5" value="${S[k]}" data-z="${k}"><em data-o="${k}">${fmtV(S[k],{u:' mm'})}</em></label>`}
-function protInfo(){const n=PF?PF.reduce((a,b)=>a+b,0):0;return n?`${n.toLocaleString('de-DE')} Originalflächen geschützt.`:'Noch keine Fläche ausgewählt.'}
+function protInfo(){const n=PF?PF.reduce((a,b)=>a+b,0):0;return n?L(`${n.toLocaleString(LOC())} Originalflächen geschützt.`,`${n.toLocaleString(LOC())} original faces protected.`):L('Noch keine Fläche ausgewählt.','No surface selected yet.')}
 function renderProtect(){
- const L=S.prot.locked;
- $('#detail').innerHTML=`<div class="dh"><b>Schützen</b><button class="lockb${L?' on':''}" id="lockbtn" aria-pressed="${L}" title="${L?'Schutz entsperren':'Schutz sperren'}">${L?ICON.lockC:ICON.lockO}<span>${L?'Gesperrt':'Sperren'}</span></button></div><p class="hint">${L?'Gesperrt – zum Ändern das Schloss öffnen.':'Geschützte Bereiche bleiben exakt maßhaltig.'}</p><fieldset class="pf"${L?' disabled':''}>
- <div class="sub">Höhe</div>${zoneRow('zb','Unten')}${zoneRow('zt','Oben')}
- <div class="sub">Zauberstab</div>
- <div class="row r2 rseg"><span>Werkzeug</span><div class="seg2"><button class="chip${wand?' act':''}" id="wandbtn">${wand?'Aktiv':'Zauberstab'}</button><button class="chip" id="wandclr">Löschen</button></div></div>
- ${protRow('tol')}${protRow('trans')}<p class="hint" id="wandinfo">${protInfo()}${wand?' Klick: auswählen · ⇧ hinzufügen · ⌥ entfernen':''}</p>
- <div class="sub">Bohrung freihalten <label class="sw" style="float:right"><input type="checkbox" id="cylon"${S.prot.cyl?' checked':''}><span></span></label></div>
+
+ const K=S.prot.locked;
+ $('#detail').innerHTML=`<div class="dh"><b>${L('Schützen','Protect')}</b><button class="lockb${K?' on':''}" id="lockbtn" aria-pressed="${K}" title="${K?L('Schutz entsperren','Unlock protection'):L('Schutz sperren','Lock protection')}">${K?ICON.lockC:ICON.lockO}<span>${K?L('Gesperrt','Locked'):L('Sperren','Lock')}</span></button></div><p class="hint">${K?L('Gesperrt – zum Ändern das Schloss öffnen.','Locked – open the lock to make changes.'):L('Geschützte Bereiche bleiben exakt maßhaltig.','Protected areas keep their exact dimensions.')}</p><fieldset class="pf"${K?' disabled':''}>
+ <div class="sub">${L('Höhe','Height')}</div>${zoneRow('zb',L('Unten','Bottom'))}${zoneRow('zt',L('Oben','Top'))}
+ <div class="sub">${L('Zauberstab','Magic wand')}</div>
+ <div class="row r2 rseg"><span>${L('Werkzeug','Tool')}</span><div class="seg2"><button class="chip${wand?' act':''}" id="wandbtn">${wand?L('Aktiv','Active'):L('Zauberstab','Magic wand')}</button><button class="chip" id="wandclr">${L('Löschen','Clear')}</button></div></div>
+ ${protRow('tol')}${protRow('trans')}<p class="hint" id="wandinfo">${protInfo()}${wand?L(' Klick: auswählen · ⇧ hinzufügen · ⌥ entfernen',' Click: select · ⇧ add · ⌥ remove'):''}</p>
+ <div class="sub">${L('Bohrung freihalten','Keep bore clear')} <label class="sw" style="float:right"><input type="checkbox" id="cylon"${S.prot.cyl?' checked':''}><span></span></label></div>
  ${protRow('dia')}${protRow('depth')}
- <div class="row r2 rseg"><span>Ab</span><div class="seg2"><button class="chip${S.prot.from===0?' act':''}" data-pf="0">Oben</button><button class="chip${S.prot.from===1?' act':''}" data-pf="1">Unten</button></div></div></fieldset>`;
+ <div class="row r2 rseg"><span>${L('Ab','From')}</span><div class="seg2"><button class="chip${S.prot.from===0?' act':''}" data-pf="0">${L('Oben','Top')}</button><button class="chip${S.prot.from===1?' act':''}" data-pf="1">${L('Unten','Bottom')}</button></div></div></fieldset>`;
 }
 function renderDetail(){
  if(sel==='protect'){renderProtect();return}
  const f=FX.find(x=>x.id===sel),st=S.fx[sel];
- $('#detail').innerHTML=`<div class="dh"><b>${f.n}</b><label class="sw"><input type="checkbox" id="fxon"${st.on?' checked':''}><span></span><i id="fxonl" style="font-style:normal">${st.on?'An':'Aus'}</i></label></div><p class="hint">${f.h}</p>`+
-  f.p.map(p=>p.seg?`<div class="row r2 rseg"><span>${p.l}</span><div class="seg2">${p.seg.map((o,i)=>`<button class="chip${st[p.k]===i?' act':''}" data-sk="${p.k}" data-sv="${i}">${o}</button>`).join('')}</div></div>`:`<label class="row r2"><span>${p.l}</span><input type="range" min="${p.min}" max="${p.max}" step="${p.s||1}" value="${st[p.k]}" data-k="${p.k}"><em data-o="${p.k}">${fmtV(st[p.k],p)}</em></label>`).join('');
+ $('#detail').innerHTML=`<div class="dh"><b>${tr(f.n)}</b><label class="sw"><input type="checkbox" id="fxon"${st.on?' checked':''}><span></span><i id="fxonl" style="font-style:normal">${st.on?L('An','On'):L('Aus','Off')}</i></label></div><p class="hint">${tr(f.h)}</p>`+
+  f.p.map(p=>p.seg?`<div class="row r2 rseg"><span>${tr(p.l)}</span><div class="seg2">${p.seg.map((o,i)=>`<button class="chip${st[p.k]===i?' act':''}" data-sk="${p.k}" data-sv="${i}">${tr(o)}</button>`).join('')}</div></div>`:`<label class="row r2"><span>${tr(p.l)}</span><input type="range" min="${p.min}" max="${p.max}" step="${p.s||1}" value="${st[p.k]}" data-k="${p.k}"><em data-o="${p.k}">${fmtV(st[p.k],p)}</em></label>`).join('');
 }
-function renderPresets(){$('#psel').innerHTML='<option value="">Vorlage wählen …</option>'+PRESETS.map((p,i)=>`<option value="${i}">${p.n}</option>`).join('')}
+function renderPresets(){const v=$('#psel').value;$('#psel').innerHTML=`<option value="">${L('Vorlage wählen …','Choose preset …')}</option>`+PRESETS.map((p,i)=>`<option value="${i}">${tr(p.n)}</option>`).join('');$('#psel').value=v}
 function syncView(){
- $('#swatches').innerHTML=COLORS.map(c=>`<button class="swc${S.color===c.id?' act':''}" data-c="${c.id}" title="${c.n}" aria-label="${c.n}" style="background:${c.metal?`radial-gradient(circle at 35% 30%,#fff3c4,${c.c} 45%,#6b5320)`:c.c}"></button>`).join('');
+ $('#swatches').innerHTML=COLORS.map(c=>`<button class="swc${S.color===c.id?' act':''}" data-c="${c.id}" title="${tr(c.n)}" aria-label="${tr(c.n)}" style="background:${c.metal?`radial-gradient(circle at 35% 30%,#fff3c4,${c.c} 45%,#6b5320)`:c.c}"></button>`).join('');
  document.querySelectorAll('#gloss .chip').forEach(b=>b.classList.toggle('act',+b.dataset.g===S.gloss));
  document.querySelectorAll('#res .chip').forEach(b=>b.classList.toggle('act',+b.dataset.r===S.res));
 
@@ -590,17 +619,17 @@ $('#detail').addEventListener('input',e=>{
   if(t.dataset.z){const k=t.dataset.z;S[k]=+t.value;$(`#detail [data-o="${k}"]`).textContent=fmtV(S[k],{u:' mm'});showZones();quick=true;req();return}
   if(t.dataset.pk){const k=t.dataset.pk;S.prot[k]=+t.value;$(`#detail [data-o="${k}"]`).textContent=fmtV(S.prot[k],PP[k]);if(k!=='tol'){updateCylVis();quick=true;req()}return}
   return}
- if(t.id==='fxon'){S.fx[sel].on=t.checked;$('#fxonl').textContent=t.checked?'An':'Aus';renderTiles();req();commit();return}
+ if(t.id==='fxon'){S.fx[sel].on=t.checked;$('#fxonl').textContent=t.checked?L('An','On'):L('Aus','Off');renderTiles();req();commit();return}
  const k=t.dataset.k;if(!k)return;const p=FX.find(x=>x.id===sel).p.find(q=>q.k===k);
  S.fx[sel][k]=+t.value;$(`#detail [data-o="${k}"]`).textContent=fmtV(t.value,p);
- if(!S.fx[sel].on){S.fx[sel].on=true;$('#fxon').checked=true;$('#fxonl').textContent='An';renderTiles()}
+ if(!S.fx[sel].on){S.fx[sel].on=true;$('#fxon').checked=true;$('#fxonl').textContent=L('An','On');renderTiles()}
  if(!p.lazy){quick=true;req()}
 });
 $('#detail').addEventListener('click',e=>{
  if(sel==='protect'){
-  if(e.target.closest('#lockbtn')){S.prot.locked=!S.prot.locked;if(S.prot.locked){wand=false;renderer.domElement.style.cursor=''}saveProt();renderProtect();renderTiles();toast(S.prot.locked?'Schutz gesperrt':'Schutz entsperrt');return}
+  if(e.target.closest('#lockbtn')){S.prot.locked=!S.prot.locked;if(S.prot.locked){wand=false;renderer.domElement.style.cursor=''}saveProt();renderProtect();renderTiles();toast(S.prot.locked?L('Schutz gesperrt','Protection locked'):L('Schutz entsperrt','Protection unlocked'));return}
   if(S.prot.locked)return;
-  if(e.target.closest('#wandbtn')){wand=!wand;renderProtect();renderer.domElement.style.cursor=wand?'crosshair':'';if(wand)toast('Zauberstab: Fläche im 3D-Bild anklicken');return}
+  if(e.target.closest('#wandbtn')){wand=!wand;renderProtect();renderer.domElement.style.cursor=wand?'crosshair':'';if(wand)toast(L('Zauberstab: Fläche im 3D-Bild anklicken','Magic wand: click a surface in the 3D view'));return}
   if(e.target.closest('#wandclr')){PF=null;protVer++;wpC.k='';saveProt();renderProtect();renderTiles();req();return}
   const pf=e.target.closest('[data-pf]');if(pf){S.prot.from=+pf.dataset.pf;wpC.k='';renderProtect();updateCylVis();req();commit();saveProt()}
   return}
@@ -610,19 +639,19 @@ $('#psel').addEventListener('change',e=>{const v=e.target.value;if(v!==''){apply
 function applyPreset(p,quiet){
  const keep={dir:{bend:S.fx.bend.dir,lean:S.fx.lean.dir}};S.fx=defaults();S.fx.bend.dir=keep.dir.bend;S.fx.lean.dir=keep.dir.lean;
  for(const[id,v]of Object.entries(p.fx)){Object.assign(S.fx[id],v);S.fx[id].on=true}
- sel=Object.keys(p.fx)[0];renderTiles();renderDetail();req();if(!quiet)toast('Vorlage: '+p.n);
+ sel=Object.keys(p.fx)[0];renderTiles();renderDetail();req();if(!quiet)toast(L('Vorlage: ','Preset: ')+tr(p.n));
 }
 $('#swatches').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b){S.color=b.dataset.c;updateMat();syncView();commit()}});
 $('#gloss').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(b){S.gloss=+b.dataset.g;updateMat();syncView();commit()}});
 $('#res').addEventListener('click',async e=>{const b=e.target.closest('[data-r]');if(!b||+b.dataset.r===S.res)return;S.res=+b.dataset.r;syncView();if(M){await rebuild(false)}commit()});
 
-$('#center').addEventListener('click',()=>{if(!LB){toast('Zuerst eine Datei laden.');return}
+$('#center').addEventListener('click',()=>{if(!LB){toast(L('Zuerst eine Datei laden.','Load a file first.'));return}
  const {mn,mx}=LB,cx=(mn[0]+mx[0])/2,cy=(mn[1]+mx[1])/2,cz=(mn[2]+mx[2])/2,D=Math.hypot(mx[0]-mn[0],mx[1]-mn[1],mx[2]-mn[2]);
  const dir=camera.position.clone().sub(controls.target).normalize();controls.target.set(cx,cy,cz);camera.position.set(cx,cy,cz).addScaledVector(dir,D*1.7);camera.near=D/300;camera.far=D*200;camera.updateProjectionMatrix();rKey=''});
 $('#flip').addEventListener('click',async()=>{if(!M)return;S.flip=(S.flip+1)%4;await rebuild(true);commit()});
-$('#save').addEventListener('click',()=>{try{localStorage.setItem('orgdef.saved',JSON.stringify({fx:S.fx,zb:S.zb,zt:S.zt,color:S.color,gloss:S.gloss}));toast('Einstellung gemerkt')}catch(e){toast('Merken ist in diesem Browser nicht möglich.')}});
+$('#save').addEventListener('click',()=>{try{localStorage.setItem('orgdef.saved',JSON.stringify({fx:S.fx,zb:S.zb,zt:S.zt,color:S.color,gloss:S.gloss}));toast(L('Einstellung gemerkt','Settings remembered'))}catch(e){toast(L('Merken ist in diesem Browser nicht möglich.','This browser cannot remember settings.'))}});
 $('#restore').addEventListener('click',()=>{let d=null;try{d=JSON.parse(localStorage.getItem('orgdef.saved'))}catch(e){}
- if(!d){toast('Noch nichts gemerkt.');return}const fx=defaults();for(const id in fx)Object.assign(fx[id],d.fx&&d.fx[id]);if(S.prot.locked){d.zb=S.zb;d.zt=S.zt}Object.assign(S,d,{fx});renderAll();req();commit();toast('Gemerkte Einstellung geladen')});
+ if(!d){toast(L('Noch nichts gemerkt.','Nothing remembered yet.'));return}const fx=defaults();for(const id in fx)Object.assign(fx[id],d.fx&&d.fx[id]);if(S.prot.locked){d.zb=S.zb;d.zt=S.zt}Object.assign(S,d,{fx});renderAll();req();commit();toast(L('Gemerkte Einstellung geladen','Remembered settings loaded'))});
 $('#orig').addEventListener('click',()=>{showOrig=!showOrig;syncView()});
 $('#ghost').addEventListener('click',()=>{showGhost=!showGhost;syncView()});
 $('#rul').addEventListener('click',()=>{showRuler=!showRuler;syncView()});
@@ -642,13 +671,13 @@ function wandSelect(seed,mode){
  if(!PF||mode===0)PF=new Uint8Array(nf);
  let n=0;for(let i=0;i<nf;i++)if(sel2[i]){PF[i]=mode<0?0:1;n++}
  protVer++;wpC.k='';saveProt();renderProtect();renderTiles();req();
- toast(mode<0?`${n.toLocaleString('de-DE')} Flächen entfernt`:`${n.toLocaleString('de-DE')} Flächen geschützt`);
+ toast(mode<0?L(`${n.toLocaleString(LOC())} Flächen entfernt`,`${n.toLocaleString(LOC())} faces removed`):L(`${n.toLocaleString(LOC())} Flächen geschützt`,`${n.toLocaleString(LOC())} faces protected`));
 }
 renderer.domElement.addEventListener('pointerdown',e=>{pd={x:e.clientX,y:e.clientY}});
 renderer.domElement.addEventListener('pointerup',e=>{
  if(!wand||!pd||!base||showOrig||S.prot.locked)return;if(Math.hypot(e.clientX-pd.x,e.clientY-pd.y)>5)return;
  const r=renderer.domElement.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);
- const hit=ray.intersectObject(meshD,false)[0];if(!hit){toast('Keine Fläche getroffen');return}
+ const hit=ray.intersectObject(meshD,false)[0];if(!hit){toast(L('Keine Fläche getroffen','No surface hit'));return}
  wandSelect(base.par[hit.faceIndex],e.shiftKey?1:e.altKey?-1:0);
 });
 function protKey(){return M?'orgdef.prot.'+M.name+'.'+(M.idx.length/3):''}
@@ -672,7 +701,7 @@ function clearAll(){
 }
 $('#new').addEventListener('click',()=>{if(!M){clearAll();return}$('#newd').style.display='grid'});
 $('#newno').addEventListener('click',()=>$('#newd').style.display='none');
-$('#newyes').addEventListener('click',()=>{$('#newd').style.display='none';clearAll();toast('Leeres Fenster – neue Datei laden oder hineinziehen.')});
+$('#newyes').addEventListener('click',()=>{$('#newd').style.display='none';clearAll();toast(L('Leeres Fenster – neue Datei laden oder hineinziehen.','Empty window – open a file or drop one in.'))});
 $('#pick').addEventListener('click',()=>$('#file').click());
 $('#demo').addEventListener('click',loadDemo);
 $('#file').addEventListener('change',e=>{const f=e.target.files[0];if(f)openFile(f);e.target.value=''});
@@ -689,7 +718,7 @@ addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('d
 const hist=[];let last=null;
 function commit(){const j=JSON.stringify(S);if(j===last)return;if(last)hist.push(last);if(hist.length>60)hist.shift();last=j}
 async function undo(){
- if(!hist.length){toast('Nichts mehr rückgängig zu machen.');return}
+ if(!hist.length){toast(L('Nichts mehr rückgängig zu machen.','Nothing left to undo.'));return}
  const prev=JSON.parse(hist.pop()),rb=prev.res!==S.res||prev.flip!==S.flip,sd=prev.seed!==S.seed;
  if(S.prot.locked){prev.prot=S.prot;prev.zb=S.zb;prev.zt=S.zt}
  S=prev;last=JSON.stringify(S);if(sd)seedAll();renderAll();if(rb&&M)await rebuild(prev.flip!==S.flip);else req();
@@ -724,74 +753,74 @@ async function getDl(){if(dl!==undefined)return dl;try{dl=window.claude&&window.
 getDl();
 async function saveFile(name,bytes){
  const d=await getDl();
- if(d){try{await d.save({filename:name,data:new Blob([bytes])});toast('Gespeichert: '+name)}
-  catch(e){toast(e&&e.code==='declined'?'Speichern abgebrochen.':'Speichern hat nicht geklappt'+(e&&e.message?': '+e.message:'.'))}return}
+ if(d){try{await d.save({filename:name,data:new Blob([bytes])});toast(L('Gespeichert: ','Saved: ')+name)}
+  catch(e){toast(e&&e.code==='declined'?L('Speichern abgebrochen.','Save canceled.'):L('Speichern hat nicht geklappt','Saving failed')+(e&&e.message?': '+e.message:'.'))}return}
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes]));a.download=name;document.body.appendChild(a);a.click();a.remove();
- toast('Download gestartet: '+name);
+ toast(L('Download gestartet: ','Download started: ')+name);
 }
-const BED={x:256,y:256,z:260};let EX=null,checkRun=0;
-const fm1=v=>v.toLocaleString('de-DE',{maximumFractionDigits:1});
+let EX=null,checkRun=0;
+const fm1=v=>fmtN(v,1);
 function chkItem(state,title,text){return `<li class="ci ${state}"><i></i><div><b>${title}</b><span>${text}</span></div></li>`}
 async function runCheck(){
  const my=++checkRun,list=$('#chk'),sum=$('#chksum'),go=$('#ego');go.disabled=true;EX=null;$('#escale').parentElement.style.display='none';
  const prog=t=>{if(my===checkRun)sum.textContent=t};
  const A=geoD.attributes.position.array.slice(),I=base.idx,items=[];
  const show=(extra)=>{list.innerHTML=items.join('')+(extra||'')};
- show(chkItem('run','Prüfung läuft','Geometrie wird untersucht …'));prog('Prüfe Hülle …');await tick();
+ show(chkItem('run',L('Prüfung läuft','Checking'),L('Geometrie wird untersucht …','Analyzing geometry …')));prog(L('Prüfe Hülle …','Checking shell …'));await tick();
  const st0=surfaceStats(A,I),W=st0.mx[0]-st0.mn[0],T=st0.mx[2]-st0.mn[2],H=st0.mx[1]-st0.mn[1];
  const ec=edgeCheck(I),folds=foldScan(A).count;
- prog('Prüfe Volumen und Überschneidungen …');await tick();
+ prog(L('Prüfe Volumen und Überschneidungen …','Checking volume and intersections …'));await tick();
  const G=await voxelize(A,I,.4,20e6,prog);if(my!==checkRun)return;
- prog('Prüfe Wandstärken …');await tick();
+ prog(L('Prüfe Wandstärken …','Checking wall thickness …'));await tick();
  const th=thinMask(G);
  const closed=!ec.open&&!ec.nonman&&!G.openCols,clean=!G.overlap&&folds<5&&!G.inverted,thick=th.count<30;
- items.push(chkItem(closed?'ok':'fix','Geschlossene Hülle',closed?'Keine Löcher, keine offenen Kanten.':`${ec.open+ec.nonman+G.openCols} offene oder doppelte Kanten gefunden.`));
- items.push(chkItem(clean?'ok':'fix','Keine Überschneidungen',clean?'Die Oberfläche durchdringt sich nirgends.':`Die Oberfläche durchdringt sich${G.overlap?` an ${fm1(G.overlap*G.v**3)} mm³`:''}${folds>=5?` (${folds} Faltstellen)`:''}.`));
- items.push(chkItem(thick?'ok':'fix','Wandstärke ≥ 0,8 mm',thick?'Keine zu dünnen Stellen.':`Stellen dünner als ca. ${fm1(G.v*2)} mm gefunden (Düse 0,4 mm).`));
+ items.push(chkItem(closed?'ok':'fix',L('Geschlossene Hülle','Closed shell'),closed?L('Keine Löcher, keine offenen Kanten.','No holes, no open edges.'):L(`${ec.open+ec.nonman+G.openCols} offene oder doppelte Kanten gefunden.`,`${ec.open+ec.nonman+G.openCols} open or duplicate edges found.`)));
+ items.push(chkItem(clean?'ok':'fix',L('Keine Überschneidungen','No self-intersections'),clean?L('Die Oberfläche durchdringt sich nirgends.','The surface does not intersect itself anywhere.'):L(`Die Oberfläche durchdringt sich${G.overlap?` an ${fmtV3(G.overlap*G.v**3)}`:''}${folds>=5?` (${folds} Faltstellen)`:''}.`,`The surface intersects itself${G.overlap?` in ${fmtV3(G.overlap*G.v**3)}`:''}${folds>=5?` (${folds} folds)`:''}.`)));
+ items.push(chkItem(thick?'ok':'fix',L('Wandstärke ≥ ','Wall thickness ≥ ')+fmtL(.8),thick?L('Keine zu dünnen Stellen.','No areas that are too thin.'):L(`Stellen dünner als ca. ${fmtL(G.v*2)} gefunden (Düse 0,4 mm).`,`Areas thinner than about ${fmtL(G.v*2)} found (0.4 mm nozzle).`)));
  let mesh={pos:A,idx:I},repaired=false;
  if(!closed||!clean||!thick){
-  show(chkItem('run','Automatische Reparatur','Das Objekt wird als saubere, geschlossene Hülle neu aufgebaut …'));
+  show(chkItem('run',L('Automatische Reparatur','Automatic repair'),L('Das Objekt wird als saubere, geschlossene Hülle neu aufgebaut …','Rebuilding the object as a clean, closed shell …')));
   const WPe=protWeights();let snapTris=null;
   if(WPe){const tl=[],B=A;for(let t=0;t<I.length;t+=3){if(WPe[I[t]]===0&&WPe[I[t+1]]===0&&WPe[I[t+2]]===0)for(let k=0;k<3;k++){const q=3*I[t+k];tl.push(B[q],B[q+1],B[q+2])}}if(tl.length)snapTris=new Float32Array(tl)}
   const r=await remesh(G,th,prog,S.zb>0?st0.mn[1]:undefined,snapTris);if(my!==checkRun)return;
   const ec2=edgeCheck(r.idx);
-  if(ec2.open||ec2.nonman||!r.idx.length){items.push(chkItem('bad','Reparatur fehlgeschlagen','Die Hülle ließ sich nicht schließen. Es wird keine Datei erstellt. Bitte Stärke der Effekte verringern.'));show();prog('Nicht druckbar – keine Datei.');return}
+  if(ec2.open||ec2.nonman||!r.idx.length){items.push(chkItem('bad',L('Reparatur fehlgeschlagen','Repair failed'),L('Die Hülle ließ sich nicht schließen. Es wird keine Datei erstellt. Bitte Stärke der Effekte verringern.','The shell could not be closed. No file will be created. Please reduce the effect strength.')));show();prog(L('Nicht druckbar – keine Datei.','Not printable – no file.'));return}
   if(S.prot.cyl&&base0){const R=S.prot.dia/2,[y0,y1]=cylRange(),Q=r.pos,fl=r.snapFlag;
    for(let i=0,v=0;i<Q.length;i+=3,v++){if(fl[v])continue;const y=Q[i+1];if(y>y0&&y<y1){const rr=Math.hypot(Q[i],Q[i+2]);if(rr<R&&rr>1e-6){Q[i]*=R/rr;Q[i+2]*=R/rr}}}}
   mesh=r;repaired=true;
-  items.push(chkItem('ok','Repariert',`Neue geschlossene Hülle ohne Überschneidungen, dünne Stellen verstärkt (Auflösung ${fm1(G.v)} mm, ${(r.idx.length/3).toLocaleString('de-DE')} Dreiecke).`));
+  items.push(chkItem('ok',L('Repariert','Repaired'),L(`Neue geschlossene Hülle ohne Überschneidungen, dünne Stellen verstärkt (Auflösung ${fmtL(G.v)}, ${(r.idx.length/3).toLocaleString(LOC())} Dreiecke).`,`New closed shell without intersections, thin areas reinforced (resolution ${fmtL(G.v)}, ${(r.idx.length/3).toLocaleString(LOC())} triangles).`)));
  }
  {const WPc=protWeights();
-  if(WPc){const nP=WPc.reduce((a,w)=>a+(w===0?1:0),0);items.push(chkItem('ok','Geschützte Bereiche',`${nP.toLocaleString('de-DE')} Punkte exakt unverändert${repaired&&mesh.snapped!==undefined?` (nach Reparatur ${mesh.snapped.toLocaleString('de-DE')} Punkte auf die Originalfläche zurückgesetzt)`:''}.`))}
+  if(WPc){const nP=WPc.reduce((a,w)=>a+(w===0?1:0),0);items.push(chkItem('ok',L('Geschützte Bereiche','Protected areas'),L(`${nP.toLocaleString(LOC())} Punkte exakt unverändert${repaired&&mesh.snapped!==undefined?` (nach Reparatur ${mesh.snapped.toLocaleString(LOC())} Punkte auf die Originalfläche zurückgesetzt)`:''}.`,`${nP.toLocaleString(LOC())} points exactly unchanged${repaired&&mesh.snapped!==undefined?` (after repair ${mesh.snapped.toLocaleString(LOC())} points restored to the original surface)`:''}.`)))}
   if(S.prot.cyl&&base0){const R=S.prot.dia/2-.05,[y0,y1]=cylRange(),Q=mesh.pos,fl=mesh.snapFlag;let bad=0;
    for(let i=0,v=0;i<Q.length;i+=3,v++){const y=Q[i+1];if(y>y0+.3&&y<y1-.3&&Q[i]*Q[i]+Q[i+2]*Q[i+2]<R*R){if(repaired?!(fl&&fl[v]):WPc&&WPc[v]>0)bad++}}
-   if(bad){items.push(chkItem('bad','Bohrung frei',`In die Bohrung Ø ${fm1(S.prot.dia)} mm ragen ${bad} Punkte hinein. Es wird keine Datei erstellt.`));show();prog('Bohrung nicht frei – keine Datei.');sum.className='badt';return}
-   items.push(chkItem('ok','Bohrung frei',`Ø ${fm1(S.prot.dia)} mm, ${fm1(S.prot.depth)} mm tief ${S.prot.from===0?'von oben':'von unten'} – frei.`))}}
+   if(bad){items.push(chkItem('bad',L('Bohrung frei','Bore clear'),L(`In die Bohrung Ø ${fmtL(S.prot.dia)} ragen ${bad} Punkte hinein. Es wird keine Datei erstellt.`,`${bad} points reach into the Ø ${fmtL(S.prot.dia)} bore. No file will be created.`)));show();prog(L('Bohrung nicht frei – keine Datei.','Bore not clear – no file.'));sum.className='badt';return}
+   items.push(chkItem('ok',L('Bohrung frei','Bore clear'),L(`Ø ${fmtL(S.prot.dia)}, ${fmtL(S.prot.depth)} tief ${S.prot.from===0?'von oben':'von unten'} – frei.`,`Ø ${fmtL(S.prot.dia)}, ${fmtL(S.prot.depth)} deep ${S.prot.from===0?'from the top':'from the bottom'} – clear.`)))}}
  const st=repaired?surfaceStats(mesh.pos,mesh.idx):st0,W2=st.mx[0]-st.mn[0],T2=st.mx[2]-st.mn[2],H2=st.mx[1]-st.mn[1];
- const fits=Math.max(W2,T2)<=BED.x&&Math.min(W2,T2)<=BED.y&&H2<=BED.z,sc=fits?1:Math.min(BED.x/Math.max(W2,T2),BED.y/Math.min(W2,T2),BED.z/H2)*.98;
- items.push(chkItem(fits?'ok':'fix','Passt auf die Druckplatte',fits?`${fm1(W2)} × ${fm1(T2)} × ${fm1(H2)} mm – X2D: 256 × 256 × 260 mm.`:`${fm1(W2)} × ${fm1(T2)} × ${fm1(H2)} mm ist zu groß für 256 × 256 × 260 mm.`));
+ const BED=bed(),bx=Math.max(BED.x,BED.y),by=Math.min(BED.x,BED.y),fits=Math.max(W2,T2)<=bx&&Math.min(W2,T2)<=by&&H2<=BED.z,sc=fits?1:Math.min(bx/Math.max(W2,T2),by/Math.min(W2,T2),BED.z/H2)*.98,bs=`${fmtL(BED.x)} × ${fmtL(BED.y)} × ${fmtL(BED.z)}`;
+ items.push(chkItem(fits?'ok':'fix',L('Passt auf die Druckplatte','Fits the build plate'),fits?`${fmtL(W2)} × ${fmtL(T2)} × ${fmtL(H2)} – ${BED.n}: ${bs}.`:L(`${fmtL(W2)} × ${fmtL(T2)} × ${fmtL(H2)} ist zu groß für ${BED.n} (${bs}).`,`${fmtL(W2)} × ${fmtL(T2)} × ${fmtL(H2)} is too large for ${BED.n} (${bs}).`)));
  const ov=st.total?st.over/st.total*100:0;
- items.push(chkItem(ov>8?'info':'ok','Überhänge',ov>.5?`${fm1(ov)} % der Oberfläche hängen steiler als 45° über – dort braucht es Stützen.`:'Kaum Überhänge, Stützen kaum nötig.'));
- items.push(chkItem(st.foot<30?'info':'ok','Standfläche',st.foot<30?`Nur ${fm1(st.foot)} mm² flache Auflage – Rand (Brim) oder Stützen empfohlen.`:`${fm1(st.foot)} mm² flache Auflage.`));
+ items.push(chkItem(ov>8?'info':'ok',L('Überhänge','Overhangs'),ov>.5?L(`${fm1(ov)} % der Oberfläche hängen steiler als 45° über – dort braucht es Stützen.`,`${fm1(ov)} % of the surface overhangs more than 45° – supports needed there.`):L('Kaum Überhänge, Stützen kaum nötig.','Hardly any overhangs, few supports needed.')));
+ items.push(chkItem(st.foot<30?'info':'ok',L('Standfläche','Base contact'),st.foot<30?L(`Nur ${fmtA(st.foot)} flache Auflage – Rand (Brim) oder Stützen empfohlen.`,`Only ${fmtA(st.foot)} of flat contact – a brim or supports are recommended.`):L(`${fmtA(st.foot)} flache Auflage.`,`${fmtA(st.foot)} of flat contact.`)));
  show();
  EX={mesh,sc};
- if(!fits){$('#escale').parentElement.style.display='flex';$('#escale').checked=true;$('#escalel').textContent=`Auf Druckplatte verkleinern (${fm1(sc*100)} %)`}
- const upd=()=>{const okSize=fits||$('#escale').checked;go.disabled=!okSize;sum.textContent=okSize?(repaired?'Druckbar nach automatischer Reparatur.':'Druckbar – alle Prüfungen bestanden.'):'Zu groß – ohne Verkleinern wird keine Datei erstellt.';sum.className=okSize?'okt':'badt'};
+ if(!fits){$('#escale').parentElement.style.display='flex';$('#escale').checked=true;$('#escalel').textContent=L(`Auf Druckplatte verkleinern (${fm1(sc*100)} %)`,`Scale down to fit the build plate (${fm1(sc*100)} %)`)}
+ const upd=()=>{const okSize=fits||$('#escale').checked;go.disabled=!okSize;sum.textContent=okSize?(!fits?L(`Druckbar – wird auf ${fm1(sc*100)} % verkleinert.`,`Printable – will be scaled to ${fm1(sc*100)} %.`):repaired?L('Druckbar nach automatischer Reparatur.','Printable after automatic repair.'):L('Druckbar – alle Prüfungen bestanden.','Printable – all checks passed.')):L('Zu groß – ohne Verkleinern wird keine Datei erstellt.','Too large – no file will be created without scaling down.');sum.className=okSize?'okt':'badt'};
  $('#escale').onchange=upd;upd();
 }
-$('#exp').addEventListener('click',()=>{if(!base){toast('Zuerst eine Datei laden.');return}$('#ename').value=(M.name||'objekt')+'_organisch';$('#expd').style.display='grid';$('#chksum').className='';runCheck()});
+$('#exp').addEventListener('click',()=>{if(!base){toast(L('Zuerst eine Datei laden.','Load a file first.'));return}$('#ename').value=(M.name||L('objekt','object'))+L('_organisch','_organic');$('#expd').style.display='grid';$('#chksum').className='';runCheck()});
 $('#ecancel').addEventListener('click',()=>{checkRun++;$('#expd').style.display='none'});
 $('#ego').addEventListener('click',async()=>{
  if(!EX)return;
- const st=$('#estl').checked,mf=$('#e3mf').checked;if(!st&&!mf){toast('Bitte mindestens ein Format wählen.');return}
+ const st=$('#estl').checked,mf=$('#e3mf').checked;if(!st&&!mf){toast(L('Bitte mindestens ein Format wählen.','Please choose at least one format.'));return}
  const name=($('#ename').value.trim()||'objekt_organisch').replace(/[^\p{L}\p{N} ._-]/gu,'_');
  const sc=$('#escale').parentElement.style.display!=='none'&&$('#escale').checked?EX.sc:1;
- $('#expd').style.display='none';busy('Dateien werden erstellt …');await tick();
+ $('#expd').style.display='none';busy(L('Dateien werden erstellt …','Creating files …'));await tick();
  try{const P=exportPos(EX.mesh.pos,sc),I=EX.mesh.idx,files={};
   if(st)files[name+'.stl']=[stlBytes(P,I),{level:6}];
   if(mf)files[name+'.3mf']=[threeMF(P,I),{level:0}];
   const zip=zipSync(files);unbusy();await saveFile(name+'.zip',zip);
- }catch(e){console.error(e);unbusy();toast('Export fehlgeschlagen.')}
+ }catch(e){console.error(e);unbusy();toast(L('Export fehlgeschlagen.','Export failed.'))}
 });
 
 /* ---------- Hilfen ---------- */
@@ -799,5 +828,38 @@ let tT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('sh
 function busy(m){$('#busyt').textContent=m;$('#busy').style.display='grid'}
 function unbusy(){$('#busy').style.display='none'}
 
+/* ---------- Sprache, Einheit, Drucker ---------- */
+const STAT={'3D-Dateien organisch verformen':'Shape 3D files organically','Effekte':'Effects','Vorlage':'Preset','Ansicht':'View','Farbe':'Color','Oberfläche':'Finish','Matt':'Matte','Glänzend':'Glossy',
+'Feinheit des Netzes':'Mesh resolution','Grob':'Coarse','Mittel':'Medium','Fein':'Fine','Sehr fein':'Very fine','Falten':'Folds','Falten automatisch glätten':'Smooth folds automatically','Maße':'Dimensions','Drucker':'Printer','Einheit':'Units',
+'Ansicht & Lage':'View & orientation','Objekt zentrieren':'Center object','Kippen 90°':'Rotate 90°','Einstellungen':'Settings','Merken':'Remember','Gemerkte laden':'Load remembered','Neu':'New','Zurück':'Undo','Original':'Original','Geist':'Ghost',
+'Datei laden':'Open file','Zufall':'Random','Exportieren':'Export','3D-Datei hier hineinziehen':'Drop a 3D file here','STL, OBJ oder 3MF. Die Datei bleibt auf deinem Rechner, es wird nichts hochgeladen.':'STL, OBJ or 3MF. The file stays on your computer – nothing is uploaded.',
+'Datei wählen':'Choose file','Beispiel laden':'Load example','Moment …':'One moment …','Druckprüfung & Export':'Print check & export','Auf Druckplatte verkleinern':'Scale down to fit the build plate','Dateiname':'File name',
+'3MF (für Bambu Studio)':'3MF (for Bambu Studio and other slicers)','Abbrechen':'Cancel','Speichern':'Save','Neu anfangen?':'Start over?','Das aktuelle Objekt und alle Effekte werden entfernt. Nicht exportierte Änderungen gehen verloren.':'The current object and all effects will be removed. Unexported changes will be lost.',
+'Leeres Fenster':'Empty window','Neues, leeres Fenster':'New, empty window','Rückgängig (⌘Z)':'Undo (⌘Z)','Original zeigen':'Show original','Lineal ein/aus':'Rulers on/off','Original als Geisterbild':'Show original as ghost','Breite':'Width','Tiefe':'Depth','Höhe':'Height'};
+const STAT_ID={rul:'Rulers'};
+function applyStatic(){
+ document.documentElement.lang=LANG==='de'?'de':'en-US';
+ const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;
+ while((n=w.nextNode())){const p=n.parentElement;if(!p||p.closest('script,style,#detail,#tiles,#chk,#meas,#rulers,#toast,#warn,#fixinfo,#swatches,#psel,#chksum,#busyt,#prsel,#escalel'))continue;
+  if(n.__de===undefined){const k=n.nodeValue.trim();if(!k||!(STAT_ID[p.id]&&k)&&!STAT[k])continue;n.__de=n.nodeValue}
+  const k=n.__de.trim(),en=STAT_ID[p.id]||STAT[k];n.nodeValue=LANG==='de'?n.__de:n.__de.replace(k,en)}
+ document.querySelectorAll('[title],[aria-label]').forEach(el=>{for(const a of ['title','aria-label']){if(!el.hasAttribute(a))continue;const key='de'+a.replace('-','');
+  if(el.dataset[key]===undefined){if(!STAT[el.getAttribute(a)])continue;el.dataset[key]=el.getAttribute(a)}const de=el.dataset[key];el.setAttribute(a,LANG==='de'?de:STAT[de])}});
+ document.querySelectorAll('#lang button').forEach(b=>b.classList.toggle('act',b.dataset.lang===LANG));
+}
+function renderPrinters(){
+ $('#prsel').innerHTML=PRINTERS.map(p=>{const d=p.id==='custom'?'':` (${fmtL(p.x)} × ${fmtL(p.y)} × ${fmtL(p.z)})`;return `<option value="${p.id}">${tr(p.n)}${d}</option>`}).join('');
+ $('#prsel').value=PR.id;$('#prcustom').style.display=PR.id==='custom'?'grid':'none';
+ $('#prnote').textContent=L('Angaben in mm','Values in mm');$('#prx').value=PR.x;$('#pry').value=PR.y;$('#prz').value=PR.z;
+ document.querySelectorAll('#unit .chip').forEach(b=>b.classList.toggle('act',b.dataset.u===UNIT));
+}
+function savePR(){try{localStorage.setItem('orgdef.printer',JSON.stringify(PR))}catch(e){}}
+$('#prsel').addEventListener('change',e=>{PR.id=e.target.value;savePR();renderPrinters()});
+for(const k of ['x','y','z'])$('#pr'+k).addEventListener('change',e=>{const v=+e.target.value;if(v>=20&&v<=2000){PR[k]=v;savePR()}else e.target.value=PR[k]});
+$('#unit').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b)return;UNIT=b.dataset.u;try{localStorage.setItem('orgdef.unit',UNIT)}catch(err){}renderPrinters();renderDetail();showMeas();rKey=''});
+$('#lang').addEventListener('click',e=>{const b=e.target.closest('[data-lang]');if(!b||b.dataset.lang===LANG)return;LANG=b.dataset.lang;try{localStorage.setItem('orgdef.lang',LANG)}catch(err){}
+ applyStatic();renderPresets();renderPrinters();renderAll();showMeas();rKey='';req();if($('#expd').style.display==='grid'&&base)runCheck()});
+if(!PRINTERS.some(p=>p.id===PR.id))PR.id='x2d';
+applyStatic();renderPrinters();
 seedAll();renderPresets();renderAll();commit();
 }

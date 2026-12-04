@@ -1,22 +1,24 @@
 # Organic Deformer
 
-Browser-App von Joe Zander Studio: 3D-Dateien (STL, OBJ, 3MF) laden und mit Schiebereglern organisch verformen – verdrehen, biegen, Beulen, Stacheln, Welle, Schmelzen und mehr. Vor dem Export prüft die App die Druckbarkeit (geschlossene Hülle, Überschneidungen, Wandstärke, Druckraum Bambu Lab X2D) und repariert automatisch.
+Browser-App von Joe Zander Studio: 3D-Dateien (STL, OBJ, 3MF) laden und mit Schiebereglern organisch verformen – verdrehen, biegen, Beulen, Stacheln, Welle, Schmelzen und mehr. Vor dem Export prüft die App die Druckbarkeit (geschlossene Hülle, Überschneidungen, Wandstärke, Druckraum) und repariert automatisch. Sprache Deutsch/Englisch, Einheiten mm/inch, Druckerauswahl.
 
-Die Dateien werden nur im Browser verarbeitet, nichts wird hochgeladen.
+Browser app by Joe Zander Studio: load 3D files (STL, OBJ, 3MF) and shape them organically with sliders – twist, bend, bumps, spikes, waves, melt and more. Before export the app checks printability (closed shell, self-intersections, wall thickness, build volume) and repairs automatically. German/English, mm/inch, printer presets.
 
-## Online nutzen
+Die Dateien werden nur im Browser verarbeitet, nichts wird hochgeladen. / Files are processed in your browser only – nothing is uploaded.
 
-Nach dem Einschalten von GitHub Pages (Settings → Pages → Branch `main`, Ordner `/ (root)` → Save):
+## Online
 
 https://eoj3000.github.io/organic-deformer/
 
-## Dateien
+(GitHub Pages: Settings → Pages → Branch `main`, `/ (root)` → Save)
 
-- `index.html` – die App (Oberfläche)
-- `app.js` – fertig gebautes Programm, inklusive three.js
-- `src/` – Quellcode (`app.js`, `printcheck.js`)
+## Dateien / Files
 
-## Neu bauen (nur bei Änderungen am Quellcode)
+- `index.html` – App
+- `app.js` – fertig gebautes Programm inkl. three.js / built bundle incl. three.js
+- `src/` – Quellcode / source
+
+## Neu bauen / Rebuild
 
 ```
 npm install
