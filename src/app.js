@@ -438,18 +438,17 @@ function foldScan(out){
 function repairFolds(out,Pb){
  let r=foldScan(out);const before=r.count;if(!before)return {before:0,after:0};
  const n=Pb.length/3;if(!base.adj)base.adj=buildAdj(n,base.idx);const {off,nb}=base.adj,H=base.H,fade=Math.max(1,H*.025);
- const mark=new Uint8Array(n),list=[];
- const add=vs=>{for(const v of vs)if(!mark[v]){mark[v]=1;list.push(v)}};
- const ring=k=>{for(let j=0;j<k;j++){const cur=list.slice();for(const v of cur)for(let e=off[v];e<off[v+1];e++){const u=nb[e];if(!mark[u]){mark[u]=1;list.push(u)}}}};
- add(r.verts);ring(4);let best=r.count,bestOut=out.slice();const t0=performance.now();
- for(let round=0;round<30&&r.count&&performance.now()-t0<1200;round++){
-  for(let it=0;it<8;it++)for(const v of list){const k=off[v+1]-off[v];if(!k)continue;const WPr=wpC.w,w=zoneW(Pb[3*v+1],H,S.zb,S.zt,fade)*(WPr?WPr[v]:1);if(!w)continue;
+ const budget=Math.max(1500,Math.round(n*.04)),mark=new Uint8Array(n),list=[];
+ const add=vs=>{for(const v of vs)if(!mark[v]&&list.length<budget){mark[v]=1;list.push(v)}};
+ const ring=k=>{for(let j=0;j<k;j++){const cur=list.slice();for(const v of cur){if(list.length>=budget)return;for(let e=off[v];e<off[v+1];e++){const u=nb[e];if(!mark[u]&&list.length<budget){mark[u]=1;list.push(u)}}}}};
+ add(r.verts);ring(2);let best=r.count,bestOut=out.slice();
+ for(let round=0;round<6&&r.count;round++){
+  for(let it=0;it<4;it++)for(const v of list){const k=off[v+1]-off[v];if(!k)continue;const WPr=wpC.w,w=zoneW(Pb[3*v+1],H,S.zb,S.zt,fade)*(WPr?WPr[v]:1);if(!w)continue;
    let dx=0,dy=0,dz=0;for(let e=off[v];e<off[v+1];e++){const q=3*nb[e];dx+=out[q]-Pb[q];dy+=out[q+1]-Pb[q+1];dz+=out[q+2]-Pb[q+2]}
-   const q=3*v,f=w;out[q]+=f*(Pb[q]+dx/k-out[q]);out[q+1]+=f*(Pb[q+1]+dy/k-out[q+1]);out[q+2]+=f*(Pb[q+2]+dz/k-out[q+2])}
-  r=foldScan(out);if(r.count<best){best=r.count;bestOut=null}else if(!bestOut&&r.count>best){bestOut=null}
-  if(r.count<=best)bestOut=out.slice();add(r.verts);ring(r.count>best?3:2)}
- if(bestOut&&r.count>best){out.set(bestOut);r.count=best}
- return {before,after:Math.min(r.count,best)};
+   const q=3*v,f=.6*w;out[q]+=f*(Pb[q]+dx/k-out[q]);out[q+1]+=f*(Pb[q+1]+dy/k-out[q+1]);out[q+2]+=f*(Pb[q+2]+dz/k-out[q+2])}
+  r=foldScan(out);if(r.count<best){best=r.count;bestOut=out.slice()}add(r.verts);ring(1)}
+ if(r.count>best){out.set(bestOut);r.count=best}
+ return {before,after:r.count};
 }
 let fixInfo={before:0,after:0},autoFix=true,quick=false;
 function updateColors(){
