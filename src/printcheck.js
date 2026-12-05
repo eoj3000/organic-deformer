@@ -114,13 +114,14 @@ export function thinMask(G) {
   return {T, count};
 }
 
-export async function remesh(G, thin, prog, floorY, snapTris) {
+export async function remesh(G, thin, prog, floorY, snapTris, carve) {
   const {nx, ny, nz, ox, oy, oz, v} = G, sy = nx, sz = nx * ny, N = nx * ny * nz;
   let F = G.ins;
   if (thin && thin.count) { // dünne Stellen um eine Voxel-Lage verstärken
     F = F.slice(); const T = thin.T;
     for (let i = sz; i < N - sz; i++) if (T[i]) { F[i - 1] = F[i + 1] = F[i - sy] = F[i + sy] = F[i - sz] = F[i + sz] = 1; }
   }
+  if (carve) { if (F === G.ins) F = F.slice(); carve(F); }
   if (prog) { prog('Neue Hülle wird berechnet …'); await tick(); }
   // separierbarer 3er-Kastenfilter → Werte 0..27
   const B = new Uint8Array(N), C2 = new Uint8Array(N);
