@@ -90,6 +90,7 @@ const COLORS = [
 ];
 const RES = [45, 90, 150, 230];
 
+function fxUsed(id){const st=S.fx[id],d=defaults()[id];if(!st||!d)return false;return Object.keys(d).some(k=>st[k]!==d[k])}
 function defaults(){const fx={};FX.forEach(f=>{fx[f.id]={on:false};f.p.forEach(p=>fx[f.id][p.k]=p.v)});return fx}
 let S = {fx:defaults(), seed:4711, color:'weiss', gloss:0, zb:3, zt:0, res:1, flip:0, prot:{tol:20,trans:3,cyl:false,dia:40,depth:30,from:0,locked:false},stamps:[],sc:null};
 let sel = 'noise';
@@ -187,10 +188,10 @@ let renderer;
 try{renderer=new THREE.WebGLRenderer({antialias:true})}catch(e){$('#toast').textContent=L('3D-Darstellung (WebGL) ist in diesem Browser ausgeschaltet. Bitte in Safari oder Chrome mit aktivierter Hardware-Beschleunigung öffnen.','3D rendering (WebGL) is turned off in this browser. Please open the app in Safari or Chrome with hardware acceleration enabled.');$('#toast').classList.add('show');throw e}
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.92;
 stage.appendChild(renderer.domElement);
 const scene=new THREE.Scene();
-const HOR=new THREE.Color('#e7c7a3');
+const HOR=new THREE.Color('#b4b4ad');
 scene.fog=new THREE.Fog(HOR,300,4000);
 const pm=new THREE.PMREMGenerator(renderer);
 scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;
@@ -200,19 +201,19 @@ camera.position.set(160,140,220);
 const controls=new OrbitControls(camera,renderer.domElement);
 controls.enableDamping=true;controls.target.set(0,50,0);controls.maxPolarAngle=Math.PI*0.495;
 const sky=new THREE.Mesh(new THREE.SphereGeometry(1,48,24),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
- uniforms:{top:{value:new THREE.Color('#1c3768')},mid:{value:new THREE.Color('#6f9cc6')},hor:{value:HOR}},
+ uniforms:{top:{value:new THREE.Color('#c6c6c0')},mid:{value:new THREE.Color('#bdbdb7')},hor:{value:HOR}},
  vertexShader:'varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:'uniform vec3 top,mid,hor;varying vec3 vP;void main(){float h=vP.y;vec3 c=h>0.?mix(mix(hor,mid,smoothstep(0.,.22,h)),top,smoothstep(.22,.95,h)):hor*.9;gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}'}));
 sky.scale.setScalar(6000);scene.add(sky);
-const ground=new THREE.Mesh(new THREE.CircleGeometry(1,96),new THREE.MeshStandardMaterial({color:'#c4a684',roughness:.95}));
+const ground=new THREE.Mesh(new THREE.CircleGeometry(1,96),new THREE.MeshStandardMaterial({color:'#a9a9a2',roughness:.95}));
 ground.rotation.x=-Math.PI/2;ground.scale.setScalar(8000);ground.receiveShadow=true;scene.add(ground);
-scene.add(new THREE.HemisphereLight('#bcd3ef','#8a6c4c',0.9));
-const sun=new THREE.DirectionalLight('#ffe7c9',2.4);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.02;
+scene.add(new THREE.HemisphereLight('#f2f2ee','#7d7d77',0.55));
+const sun=new THREE.DirectionalLight('#fffaf2',2.6);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.02;
 scene.add(sun,sun.target);
 const mat=new THREE.MeshPhysicalMaterial({color:'#efebe4',roughness:.8,vertexColors:true});
 mat.onBeforeCompile=sh=>{sh.vertexShader='attribute float cut;\nvarying float vCut;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvCut=cut;');
  sh.fragmentShader='varying float vCut;\n'+sh.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(vCut>.5)discard;')};
-const ghostMat=new THREE.MeshBasicMaterial({color:'#2fb5a8',transparent:true,opacity:.22,depthWrite:false,depthTest:false});
+const ghostMat=new THREE.MeshBasicMaterial({color:'#ff4f00',transparent:true,opacity:.22,depthWrite:false,depthTest:false});
 const ghostLine=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:'#0f6f67',transparent:true,opacity:.9,depthTest:false}));ghostLine.renderOrder=11;
 let geoD=new THREE.BufferGeometry(), geoO=new THREE.BufferGeometry();
 let geoV=new THREE.BufferGeometry();const meshD=new THREE.Mesh(geoV,mat), meshO=new THREE.Mesh(geoO,mat), meshG=new THREE.Mesh(geoO,ghostMat);
@@ -250,7 +251,7 @@ function drawRulers(){
  if(!showRuler||showOrig||!base||!LB){svg.innerHTML='';return}
  const sr=stage.getBoundingClientRect(),vr=$('#view').getBoundingClientRect(),br=$('#bar').getBoundingClientRect();
  const fixed=getComputedStyle($('#view')).position==='fixed';
- const Vx=fixed?vr.left-sr.left-40:W-44, Hy=fixed?br.top-sr.top-40:Hs-36;
+ const Vx=fixed?vr.left-sr.left-40:W-44, Hy=fixed?(br.top>sr.top+Hs/2?br.top-sr.top-40:Hs-48):Hs-36;
  camera.getWorldDirection(_d);let rx=-_d.z,rz=_d.x;const rl=Math.hypot(rx,rz)||1;rx/=rl;rz/=rl;
  const A=geoD.attributes.position.array,st=3*Math.max(1,Math.floor(A.length/3/80000));let lo=1e30,hi=-1e30;
  for(let i=0;i<A.length;i+=st){const t=A[i]*rx+A[i+2]*rz;if(t<lo)lo=t;if(t>hi)hi=t}
@@ -278,7 +279,7 @@ function drawRulers(){
  }
  svg.setAttribute('viewBox',`0 0 ${W} ${Hs}`);svg.innerHTML=o;
 }
-const zMat=new THREE.MeshBasicMaterial({color:'#63d2c6',transparent:true,opacity:.32,side:THREE.DoubleSide,depthWrite:false});
+const zMat=new THREE.MeshBasicMaterial({color:'#ff4f00',transparent:true,opacity:.32,side:THREE.DoubleSide,depthWrite:false});
 const zB=new THREE.Mesh(new THREE.CircleGeometry(1,64),zMat),zT=new THREE.Mesh(new THREE.CircleGeometry(1,64),zMat);
 for(const z of [zB,zT]){z.rotation.x=-Math.PI/2;z.visible=false;z.renderOrder=2;scene.add(z)}
 let zTm;function showZones(){if(!base)return;const r=Math.max(base.R*1.35,5);zB.scale.setScalar(r);zT.scale.setScalar(r);
@@ -645,7 +646,7 @@ function renderDetail(){
  if(sel==='protect'){renderProtect();return}
  if(sel==='stamp'){renderStamp();return}
  const f=FX.find(x=>x.id===sel),st=S.fx[sel];
- $('#detail').innerHTML=`<div class="dh"><b>${tr(f.n)}</b><label class="sw"><input type="checkbox" id="fxon"${st.on?' checked':''}><span></span><i id="fxonl" style="font-style:normal">${st.on?L('An','On'):L('Aus','Off')}</i></label></div><p class="hint">${tr(f.h)}</p>`+(sel==='tex'?`<div class="vrow" style="margin:2px 0 6px"><button class="chip" id="texload">${S.texImg?L('Andere Textur …','Other texture …'):L('Textur laden …','Load texture …')}</button><span class="hint">${S.texImg?(TEXN[S.texImg]||''):L('JPEG oder PNG','JPEG or PNG')}</span></div>`:'')+
+ $('#detail').innerHTML=`<div class="dh"><b>${tr(f.n)}</b><span style="display:flex;gap:10px;align-items:center"><button class="chip" id="fxreset" title="${L('Effekt ausschalten und alle Werte zurücksetzen','Turn the effect off and reset all values')}"${fxUsed(sel)?'':' disabled'}>${L('Löschen','Clear')}</button><label class="sw"><input type="checkbox" id="fxon"${st.on?' checked':''}><span></span><i id="fxonl" style="font-style:normal">${st.on?L('An','On'):L('Aus','Off')}</i></label></span></div><p class="hint">${tr(f.h)}</p>`+(sel==='tex'?`<div class="vrow" style="margin:2px 0 6px"><button class="chip" id="texload">${S.texImg?L('Andere Textur …','Other texture …'):L('Textur laden …','Load texture …')}</button><span class="hint">${S.texImg?(TEXN[S.texImg]||''):L('JPEG oder PNG','JPEG or PNG')}</span></div>`+texLibHTML():'')+
   f.p.map(p=>p.seg?`<div class="row r2 rseg"><span>${tr(p.l)}</span><div class="seg2">${p.seg.map((o,i)=>`<button class="chip${st[p.k]===i?' act':''}" data-sk="${p.k}" data-sv="${i}">${tr(o)}</button>`).join('')}</div></div>`:`<label class="row r2"><span>${tr(p.l)}</span><input type="range" min="${p.min}" max="${p.max}" step="${p.s||1}" value="${st[p.k]}" data-k="${p.k}"><em data-o="${p.k}">${fmtV(st[p.k],p)}</em></label>`).join('');
 }
 function renderPresets(){const v=$('#psel').value;$('#psel').innerHTML=`<option value="">${L('Vorlage wählen …','Choose preset …')}</option>`+PRESETS.map((p,i)=>`<option value="${i}">${tr(p.n)}</option>`).join('');$('#psel').value=v}
@@ -659,7 +660,7 @@ function syncView(){
 }
 function renderAll(){renderTiles();renderDetail();syncView();updateMat()}
 
-$('#tiles').addEventListener('click',async e=>{const b=e.target.closest('.tile');if(!b)return;sel=b.dataset.id;if(sel!=='stamp'){stampOn=false;controls.enableZoom=true;ringM.visible=false;pvMesh.visible=false;lastHit=null;pinHit=null;restHit=null;if(tmpSt){tmpSt=null;finishStamps(false)}}renderTiles();renderDetail();
+$('#tiles').addEventListener('click',async e=>{const b=e.target.closest('.tile');if(!b)return;sel=b.dataset.id;if(sel!=='stamp'){stampOn=false;controls.enableZoom=true;ringM.visible=false;pvMesh.visible=false;lastHit=null;pinHit=null;restHit=null;if(tmpSt){tmpSt=null;finishStamps(false)};renderer.domElement.style.cursor=''}else{stampOn=true;controls.enableZoom=false;wand=false;renderer.domElement.style.cursor='crosshair'}renderTiles();renderDetail();
  if(sel==='stamp'&&M&&!fineOn){fineOn=true;busy(L('Feines Netz für Stempel wird einmalig vorbereitet …','Preparing a fine mesh for stamping (once) …'));await tick();await rebuild(false)}});
 $('#detail').addEventListener('input',e=>{
  const t=e.target;
@@ -686,6 +687,10 @@ $('#detail').addEventListener('click',e=>{
   const pf=e.target.closest('[data-pf]');if(pf){S.prot.from=+pf.dataset.pf;wpC.k='';renderProtect();updateCylVis();req();commit();saveProt()}
   return}
  if(e.target.closest('#texload')){texIn.click();return}
+ if(e.target.closest('#tlibadd')){dirIn.click();return}
+ if(e.target.closest('#tlibclr')){if(confirmBox){texLibClear().then(()=>{confirmBox=false;renderDetail()})}else{confirmBox=true;renderDetail();setTimeout(()=>{if(confirmBox){confirmBox=false;if(sel==='tex')renderDetail()}},4000)}return}
+ {const tc=e.target.closest('[data-tcat]');if(tc){TLIB.cat=tc.dataset.tcat;renderDetail();return}const ti=e.target.closest('[data-tid]');if(ti){texLibUse(ti.dataset.tid);return}}
+ if(e.target.closest('#fxreset')){const d=defaults()[sel];if(d){S.fx[sel]=d;quick=false;renderTiles();renderDetail();req();commit();toast(L('Effekt gelöscht.','Effect cleared.'))}return}
  const b=e.target.closest('[data-sk]');if(!b)return;const st=S.fx[sel];st[b.dataset.sk]=+b.dataset.sv;st.on=true;renderTiles();renderDetail();req();commit()});
 $('#detail').addEventListener('change',e=>{if(sel==='stamp'){stampInput(e.target,true);return}if(e.target.dataset.k||e.target.dataset.z||e.target.dataset.pk){quick=false;if(sel==='protect'){renderTiles();if(e.target.dataset.z||e.target.dataset.pk!=='tol')saveProt()}req();commit()}});
 $('#psel').addEventListener('change',e=>{const v=e.target.value;if(v!==''){applyPreset(PRESETS[+v]);commit()}});
@@ -740,7 +745,7 @@ function saveProt(){if(!M)return;try{let b='';if(PF){const by=new Uint8Array(Mat
 function loadProt(){PF=null;protVer++;wpC.k='';S.stamps=[];if(!M)return false;try{const d=JSON.parse(localStorage.getItem(protKey()));if(!d)return false;
  if(d.f){const s2=atob(d.f),nf=M.idx.length/3;PF=new Uint8Array(nf);for(let i=0;i<nf;i++)if(s2.charCodeAt(i>>3)&(1<<(i&7)))PF[i]=1}
  Object.assign(S.prot,d.p||{});if(d.zb!==undefined){S.zb=d.zb;S.zt=d.zt}S.stamps=Array.isArray(d.st)?d.st:[];if(d.im)Object.assign(IMGS,d.im);return true}catch(e){return false}}
-const cylMesh=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,48,1,true),new THREE.MeshBasicMaterial({color:'#2fb5a8',transparent:true,opacity:.28,side:THREE.DoubleSide,depthWrite:false,depthTest:false}));
+const cylMesh=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,48,1,true),new THREE.MeshBasicMaterial({color:'#ff4f00',transparent:true,opacity:.28,side:THREE.DoubleSide,depthWrite:false,depthTest:false}));
 cylMesh.renderOrder=12;cylMesh.visible=false;scene.add(cylMesh);
 function updateCylVis(){if(!base0||!S.prot.cyl||sel!=='protect'){cylMesh.visible=false;return}const [y0,y1]=cylRange(),a=Math.max(y0,0),b=Math.min(y1,base0.H);
  cylMesh.scale.set(S.prot.dia/2,Math.max(.1,b-a),S.prot.dia/2);cylMesh.position.set(0,(a+b)/2,0);cylMesh.visible=true}
@@ -779,8 +784,8 @@ function renderStamp(){
  const SL={shape:L('Form','Shape'),bl:L('Loch','Hole'),sty:L('Stil','Style'),rel:L('Relief','Relief'),con:L('Kontrast','Contrast'),inv:L('Motiv','Motif'),font:L('Schrift','Font'),style:L('Art','Style'),relief:L('Relief','Relief')};
  const segs=Object.entries(def.seg||{}).filter(([k])=>!(k==='rel'&&own&&P.sty)).map(([k,opts])=>opts.length>3?`<div class="sub">${SL[k]}</div><div class="stg">${opts.map((o,i)=>`<button class="chip${P[k]===i?' act':''}" data-ss="${k}" data-sv="${i}">${L(o[0],o[1])}</button>`).join('')}</div>`:`<div class="row r2 rseg"><span>${SL[k]||k}</span><div class="seg2 segw">${opts.map((o,i)=>`<button class="chip${P[k]===i?' act':''}" data-ss="${k}" data-sv="${i}">${L(o[0],o[1])}</button>`).join('')}</div></div>`).join('');
  const list=S.stamps.map((st,i)=>`<button class="chip stli${i===selSt?' act':''}" data-si="${i}">${i+1} · ${stLabel(st)} · ${fmtL(st.size)}</button>`).join('');
- $('#detail').innerHTML=`<div class="dh"><b>${L('Stempel','Stamps')}</b><button class="lockb${stampOn?' on':''}" id="stbtn">${ICON.stamp}<span>${stampOn?L('Aktiv','Active'):L('Stempeln','Stamp')}</span></button></div>
- <p class="hint">${stampOn?L('Klick: setzen · Ziehen: Objekt drehen · Mausrad: Größe · ⇧ + Mausrad: Drehung · Leertaste: neue Variante · ⌥ + Mausrad: Zoom','Click: place · Drag: rotate object · Wheel: size · ⇧ + wheel: rotation · Space: new variant · ⌥ + wheel: zoom'):L('„Stempeln“ einschalten, dann aufs Objekt klicken.','Turn on “Stamp”, then click the object.')}</p>
+ $('#detail').innerHTML=`<div class="dh"><b>${L('Stempel','Stamps')}</b></div>
+ <p class="hint">${L('Klick: setzen · Ziehen: Objekt drehen · Mausrad: Größe · ⇧ + Mausrad: Drehung · Leertaste: neue Variante · ⌥ + Mausrad: Zoom','Click: place · Drag: rotate object · Wheel: size · ⇧ + wheel: rotation · Space: new variant · ⌥ + wheel: zoom')}</p>
  ${[[0,L('Verformung','Deform')],[1,L('Löcher','Holes')],[2,L('Eigenes Motiv','Custom')]].map(([gi,gl])=>`<div class="sub">${gl}</div><div class="stg">${STYPES.filter(x=>x.id!=='emboss'&&(x.g||0)===gi).map(x=>`<button class="chip${t===x.id?' act':''}" data-st="${x.id}"${editing?' disabled':''}>${L(x.n,x.en)}</button>`).join('')}</div>`).join('')}
  ${editing?'':`<div class="pvrow"><canvas id="stpv" width="96" height="96"></canvas><div><span class="hint">${L('Vorschau: dunkel = eingedrückt, hell = erhaben. Bleibt stehen, wenn du zu den Reglern gehst.','Preview: dark = pressed in, light = raised. Stays put while you use the sliders.')}</span><label class="sw" style="margin-top:6px"><input type="checkbox" id="pv3d"${pv3d?' checked':''}><span></span>${L('3D-Vorschau','3D preview')}</label></div></div>`}
  <div class="sub">${editing?L(`Stempel ${selSt+1} bearbeiten`,`Editing stamp ${selSt+1}`):L('Neuer Stempel','New stamp')}</div>
@@ -940,13 +945,48 @@ function applyTex(out){const f=S.fx.tex;if(!f||!f.on||!f.amp||!S.texImg||!TEXD[S
  for(let i=0,q=0;i<V.length;i++,q+=3){const v=V[i];if(!v)continue;const w=zoneW(B[q+1],H,zb,zt,fade);if(!w)continue;const m=v*a*w;out[q]+=N0[q]*m;out[q+1]+=N0[q+1]*m;out[q+2]+=N0[q+2]*m}}
 const texIn=document.createElement('input');texIn.type='file';texIn.accept='image/jpeg,image/png,image/webp,.jpg,.jpeg,.png';texIn.style.display='none';document.body.appendChild(texIn);
 texIn.addEventListener('change',e=>{const fl=e.target.files[0];e.target.value='';if(!fl)return;busy(L('Textur wird gelesen …','Reading texture …'));const url=URL.createObjectURL(fl),im=new Image();
- im.onload=async()=>{let w=im.naturalWidth,h=im.naturalHeight;const s=Math.min(1,1024/Math.max(w,h));w=Math.max(2,Math.round(w*s));h=Math.max(2,Math.round(h*s));
-  const cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(im,0,0,w,h);URL.revokeObjectURL(url);
-  const d=g.getImageData(0,0,w,h).data,A=new Float32Array(w*h);let sm=0;for(let i=0;i<w*h;i++){A[i]=(.2126*d[4*i]+.7152*d[4*i+1]+.0722*d[4*i+2])/255;sm+=A[i]}
-  const id='t'+Date.now().toString(36);TEXD[id]={A,w,h,mean:sm/(w*h),b:{}};TEXN[id]=fl.name;S.texImg=id;S.fx.tex.on=true;sel='tex';
-  if(M&&!fineOn){fineOn=true;busy(L('Feines Netz für die Textur wird vorbereitet …','Preparing a fine mesh for the texture …'));await tick();await rebuild(false)}else unbusy();
-  renderTiles();renderDetail();req();commit();toast(L('Textur geladen: ','Texture loaded: ')+fl.name)};
+ im.onload=async()=>{URL.revokeObjectURL(url);await applyTexImage(im,fl.name,'t'+Date.now().toString(36));toast(L('Textur geladen: ','Texture loaded: ')+fl.name)};
  im.onerror=()=>{URL.revokeObjectURL(url);unbusy();toast(L('Die Datei ließ sich nicht lesen. Bitte JPEG oder PNG verwenden.','The file could not be read. Please use JPEG or PNG.'))};im.src=url});
+/* ---------- Textur-Bibliothek (im Browser gespeichert) ---------- */
+async function applyTexImage(im,name,id){
+ if(!TEXD[id]){let w=im.naturalWidth||im.width,h=im.naturalHeight||im.height;const s=Math.min(1,1024/Math.max(w,h));w=Math.max(2,Math.round(w*s));h=Math.max(2,Math.round(h*s));const cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(im,0,0,w,h);
+  const d=g.getImageData(0,0,w,h).data,A=new Float32Array(w*h);let sm=0;for(let i=0;i<w*h;i++){A[i]=(.2126*d[4*i]+.7152*d[4*i+1]+.0722*d[4*i+2])/255;sm+=A[i]}
+  TEXD[id]={A,w,h,mean:sm/(w*h),b:{}}}
+ TEXN[id]=name;S.texImg=id;S.fx.tex.on=true;sel='tex';
+ if(M&&!fineOn){fineOn=true;busy(L('Feines Netz für die Textur wird vorbereitet …','Preparing a fine mesh for the texture …'));await tick();await rebuild(false)}else unbusy();
+ renderTiles();renderDetail();req();commit()}
+const TLIB={list:[],cat:'',db:null};
+function tdb(){return TLIB.db||(TLIB.db=new Promise((res,rej)=>{const r=indexedDB.open('orgdef-texlib',1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('meta',{keyPath:'id'});d.createObjectStore('img')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))}
+async function texLibLoad(){try{const d=await tdb();TLIB.list=await new Promise((res,rej)=>{const q=d.transaction('meta').objectStore('meta').getAll();q.onsuccess=()=>res(q.result||[]);q.onerror=()=>rej(q.error)});
+ TLIB.list.sort((a,b)=>(a.cat+a.name).localeCompare(b.cat+b.name,'de',{numeric:true}));if(sel==='tex')renderDetail()}catch(e){console.warn(e)}}
+async function texLibAdd(files){const IMG=/\.(jpe?g|png|webp|gif|bmp)$/i,fl=[...files].filter(f=>IMG.test(f.name));
+ if(!fl.length){toast(L('In diesem Ordner sind keine JPEG- oder PNG-Bilder.','No JPEG or PNG images in this folder.'));return}
+ const have=new Set(TLIB.list.map(x=>x.key));let n=0,skip=0,bad=0;const d=await tdb();
+ for(let i=0;i<fl.length;i++){const f=fl[i],rel=f.webkitRelativePath||f.name,key=rel+'|'+f.size;if(have.has(key)){skip++;continue}
+  busy(L(`Bibliothek wird angelegt … ${i+1} von ${fl.length}`,`Building library … ${i+1} of ${fl.length}`));if(i%4===0)await tick();
+  try{const bm=await createImageBitmap(f),s=Math.min(1,1024/Math.max(bm.width,bm.height)),w=Math.max(2,Math.round(bm.width*s)),h=Math.max(2,Math.round(bm.height*s));
+   const cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(bm,0,0,w,h);
+   const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',.9));const tc=document.createElement('canvas'),ts=112/Math.max(w,h);tc.width=Math.max(1,Math.round(w*ts));tc.height=Math.max(1,Math.round(h*ts));tc.getContext('2d').drawImage(cv,0,0,tc.width,tc.height);
+   const parts=rel.split('/'),cat=parts.length>2?parts[parts.length-2]:(parts.length>1?parts[0]:''),id='L'+Date.now().toString(36)+i,m={id,key,name:f.name.replace(/\.[^.]+$/,''),cat,thumb:tc.toDataURL('image/jpeg',.8)};
+   await new Promise((res,rej)=>{const t=d.transaction(['meta','img'],'readwrite');t.objectStore('meta').put(m);t.objectStore('img').put(blob,id);t.oncomplete=res;t.onerror=()=>rej(t.error)});
+   TLIB.list.push(m);have.add(key);n++}catch(e){bad++}}
+ unbusy();TLIB.list.sort((a,b)=>(a.cat+a.name).localeCompare(b.cat+b.name,'de',{numeric:true}));renderDetail();
+ toast(L(`${n} Texturen aufgenommen`,`${n} textures added`)+(skip?L(`, ${skip} schon vorhanden`,`, ${skip} already there`):'')+(bad?L(`, ${bad} nicht lesbar`,`, ${bad} unreadable`):'')+'.')}
+async function texLibUse(id){const m=TLIB.list.find(x=>x.id===id);if(!m)return;if(TEXD[id]){applyTexImage(null,m.name,id);return}
+ busy(L('Textur wird gelesen …','Reading texture …'));await tick();
+ try{const d=await tdb(),blob=await new Promise((res,rej)=>{const q=d.transaction('img').objectStore('img').get(id);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)});const bm=await createImageBitmap(blob);await applyTexImage(bm,m.name,id)}
+ catch(e){unbusy();toast(L('Diese Textur ließ sich nicht laden.','This texture could not be loaded.'))}}
+async function texLibClear(){if(!confirmBox)return;const d=await tdb();await new Promise((res,rej)=>{const t=d.transaction(['meta','img'],'readwrite');t.objectStore('meta').clear();t.objectStore('img').clear();t.oncomplete=res;t.onerror=()=>rej(t.error)});TLIB.list=[];TLIB.cat='';renderDetail();toast(L('Bibliothek geleert.','Library cleared.'))}
+let confirmBox=false;
+function texLibHTML(){const cats=[...new Set(TLIB.list.map(x=>x.cat))].filter(Boolean),c=cats.includes(TLIB.cat)?TLIB.cat:'',items=TLIB.list.filter(x=>!c||x.cat===c);
+ return `<div class="sub" style="display:flex;justify-content:space-between;align-items:center">${L('Bibliothek','Library')} · ${TLIB.list.length}<span style="display:flex;gap:4px"><button class="chip tlb" id="tlibadd">${L('Ordner wählen …','Choose folder …')}</button>${TLIB.list.length?`<button class="chip tlb" id="tlibclr">${confirmBox?L('Wirklich leeren?','Really clear?'):L('Leeren','Clear')}</button>`:''}</span></div>`+
+ (TLIB.list.length?(cats.length>1?`<div class="tlcats"><button class="chip tlb${c?'':' act'}" data-tcat="">${L('Alle','All')}</button>${cats.map(k=>`<button class="chip tlb${c===k?' act':''}" data-tcat="${k.replace(/"/g,'&quot;')}">${k.replace(/</g,'&lt;')}</button>`).join('')}</div>`:'')+
+  `<div class="tlgrid">${items.map(x=>`<button class="tli${S.texImg===x.id?' act':''}" data-tid="${x.id}" title="${x.name.replace(/"/g,'&quot;')}" aria-label="${x.name.replace(/"/g,'&quot;')}"><img src="${x.thumb}" alt=""></button>`).join('')}</div>`
+ :`<p class="hint">${L('Wähle einmal einen Ordner mit Graustufenbildern. Sie bleiben in diesem Browser gespeichert; Unterordner werden zu Kategorien.','Choose a folder of grayscale images once. They stay stored in this browser; subfolders become categories.')}</p>`)}
+const dirIn=document.createElement('input');dirIn.type='file';dirIn.multiple=true;dirIn.setAttribute('webkitdirectory','');dirIn.style.display='none';document.body.appendChild(dirIn);
+dirIn.addEventListener('change',e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)texLibAdd(fs)});
+texLibLoad();
+
 
 /* ---------- Löcher, Text, Bild ---------- */
 var CUTB=null,cutOn=false;
@@ -1112,11 +1152,30 @@ $('#newyes').addEventListener('click',()=>{$('#newd').style.display='none';clear
 $('#pick').addEventListener('click',()=>$('#file').click());
 $('#demo').addEventListener('click',loadDemo);
 $('#file').addEventListener('change',e=>{const f=e.target.files[0];if(f)openFile(f);e.target.value=''});
-$('#rand').addEventListener('click',()=>{
- S.seed=Math.floor(Math.random()*1e9);seedAll();S.fx.bend.dir=Math.round(Math.random()*360);S.fx.lean.dir=Math.round(Math.random()*360);
- if(!Object.values(S.fx).some(f=>f.on)){Object.assign(S.fx.noise,{on:true,amp:30});sel='noise'}
+let RINT=(()=>{try{const v=+localStorage.getItem('orgdef.rint');return v>=0&&v<=2?v:1}catch(e){return 1}})();
+function syncRint(){document.querySelectorAll('#rint button').forEach(b=>b.classList.toggle('act',+b.dataset.ri===RINT))}
+$('#rint').addEventListener('click',e=>{const b=e.target.closest('[data-ri]');if(!b)return;RINT=+b.dataset.ri;try{localStorage.setItem('orgdef.rint',RINT)}catch(_){}syncRint();rollRandom()});syncRint();
+function rollRandom(){
+ const I=[.35,.65,1][RINT],r=Math.random,ri=(a,b)=>a+r()*(b-a),sg=()=>r()<.5?-1:1,cl=(v,a,b)=>Math.max(a,Math.min(b,v)),rd=(v,d=0)=>+v.toFixed(d);
+ const D=defaults(),keep={tex:S.fx.tex,smooth:S.fx.smooth};
+ const POOL=[['noise',3],['twist',2],['wave',2],['taper',2],['stretch',1.6],['lean',1.4],['bend',1.5],['melt',.8]];
+ const n=2+Math.floor(r()*3),pick=[];const pool=POOL.slice();
+ while(pick.length<n&&pool.length){const tot=pool.reduce((a,b)=>a+b[1],0);let x=r()*tot,i=0;for(;i<pool.length-1;i++){x-=pool[i][1];if(x<=0)break}pick.push(pool[i][0]);pool.splice(i,1)}
+ const fx=D;Object.assign(fx,keep);
+ for(const id of pick){const f=fx[id];f.on=true;
+  if(id==='noise'){f.amp=rd(cl(I*ri(70,250),15,250));f.size=rd(ri(20,120));f.sharp=rd(r()<.4?ri(0,80*I):0);f.detail=Math.round(ri(2,4))}
+  else if(id==='twist'){f.angle=rd(sg()*ri(30,180)*I)}
+  else if(id==='bend'){f.amount=rd(sg()*ri(20,110)*I);f.dir=rd(ri(0,360))}
+  else if(id==='lean'){f.angle=rd(sg()*ri(8,38)*I);f.dir=rd(ri(0,360))}
+  else if(id==='taper'){f.taper=rd(cl(sg()*ri(20,80)*I,-90,100));f.bulge=rd(cl(sg()*ri(15,80)*I,-60,100));f.pos=rd(ri(25,75))}
+  else if(id==='stretch'){f.amount=rd(cl((r()<.8?1:-.5)*ri(20,120)*I,-60,150));f.counter=rd(r()*80*I);f.dir=rd(ri(0,180))}
+  else if(id==='wave'){f.amp=rd(ri(20,80)*I);f.freq=Math.round(ri(1,4)*2)/2}
+  else if(id==='melt'){f.amount=rd(ri(20,80)*I)}
+  else if(id==='spikes'){f.count=Math.round(ri(8,40+160*I));f.len=rd(ri(20,80)*I);f.width=rd(ri(6,25));f.round=rd(ri(10,80));f.vary=rd(ri(30,80));f.curve=rd(r()*60*I);f.cmode=Math.floor(r()*3)}}
+ S.fx=fx;S.seed=Math.floor(r()*1e9);seedAll();sel=pick[0];quick=false;
  renderTiles();renderDetail();req();commit();
-});
+ toast(L(['Sanft','Mittel','Wild'][RINT]+': ',['Mild','Medium','Wild'][RINT]+': ')+pick.map(id=>tr(FX.find(x=>x.id===id).n)).join(' · '));
+}
 addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('dragging')});
 addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('dragging')});
 addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('dragging');const f=e.dataTransfer.files[0];if(f)openFile(f)});
@@ -1252,7 +1311,7 @@ function busy(m){$('#busyt').textContent=m;$('#busy').style.display='grid'}
 function unbusy(){$('#busy').style.display='none'}
 
 /* ---------- Sprache, Einheit, Drucker ---------- */
-const STAT={'3D-Dateien organisch verformen':'Shape 3D files organically','Effekte':'Effects','Vorlage':'Preset','Ansicht':'View','Vorschau':'Preview','Farbe':'Color','Oberfläche':'Finish','Matt':'Matte','Glänzend':'Glossy',
+const STAT={'Sanft':'Mild','Wild':'Wild','3D-Dateien organisch verformen':'Shape 3D files organically','Effekte':'Effects','Vorlage':'Preset','Ansicht':'View','Vorschau':'Preview','Farbe':'Color','Oberfläche':'Finish','Matt':'Matte','Glänzend':'Glossy',
 'Feinheit des Netzes':'Mesh resolution','Grob':'Coarse','Mittel':'Medium','Fein':'Fine','Sehr fein':'Very fine','Falten':'Folds','Falten automatisch glätten':'Smooth folds automatically','Maße':'Dimensions','Drucker':'Printer','Einheit':'Units',
 'Ansicht & Lage':'View & orientation','Objekt zentrieren':'Center object','Kippen 90°':'Rotate 90°','Einstellungen':'Settings','Merken':'Remember','Gemerkte laden':'Load remembered','Neu':'New','Zurück':'Undo','Original':'Original','Geist':'Ghost',
 'Datei laden':'Open file','Zufall':'Random','Exportieren':'Export','3D-Datei hier hineinziehen':'Drop a 3D file here','STL, OBJ oder 3MF. Die Datei bleibt auf deinem Rechner, es wird nichts hochgeladen.':'STL, OBJ or 3MF. The file stays on your computer – nothing is uploaded.',
@@ -1286,4 +1345,29 @@ $('#lang').addEventListener('click',e=>{const b=e.target.closest('[data-lang]');
 if(!PRINTERS.some(p=>p.id===PR.id))PR.id='x2d';
 applyStatic();renderPrinters();
 seedAll();renderPresets();renderAll();commit();
+
+/* ---------- Drehknöpfe (Stil 5) ---------- */
+(function(){
+ const NS='http://www.w3.org/2000/svg',A0=135*Math.PI/180,SW=270*Math.PI/180;
+ const pt=(a,r)=>[27+r*Math.cos(a),27+r*Math.sin(a)];
+ const arc=(a1,a2,r)=>{if(Math.abs(a2-a1)<1e-3)return '';const [x1,y1]=pt(a1,r),[x2,y2]=pt(a2,r),lg=Math.abs(a2-a1)>Math.PI?1:0,sw=a2>a1?1:0;return `M${x1.toFixed(2)} ${y1.toFixed(2)}A${r} ${r} 0 ${lg} ${sw} ${x2.toFixed(2)} ${y2.toFixed(2)}`};
+ const draw=(k)=>{const inp=k._in,mn=+inp.min,mx=+inp.max,v=+inp.value;if(k._v===v&&k._mn===mn&&k._mx===mx)return;k._v=v;k._mn=mn;k._mx=mx;
+  const t=(v-mn)/((mx-mn)||1),z=mn<0&&mx>0?(0-mn)/(mx-mn):0,a=A0+SW*t,az=A0+SW*z;
+  k._val.setAttribute('d',arc(Math.min(a,az),Math.max(a,az),23));const [x,y]=pt(a,15);k._ptr.setAttribute('x2',x.toFixed(2));k._ptr.setAttribute('y2',y.toFixed(2))};
+ const make=(inp)=>{const lab=inp.closest('.r2');if(!lab||lab.classList.contains('kn'))return;
+  const k=document.createElementNS(NS,'svg');k.setAttribute('viewBox','0 0 54 54');k.setAttribute('class','knob');k.setAttribute('aria-hidden','true');
+  k.innerHTML=`<path d="${arc(A0,A0+SW,23)}" fill="none" stroke="#c9c9c3" stroke-width="3"/><path class="kv" fill="none" stroke="#ff4f00" stroke-width="3"/><circle class="kb" cx="27" cy="27" r="17" fill="#f4f4f1" stroke="#111" stroke-width="2"/><line class="kp" x1="27" y1="27" x2="27" y2="12" stroke="#ff4f00" stroke-width="3.2" stroke-linecap="round"/>`;
+  k._in=inp;k._val=k.querySelector('.kv');k._ptr=k.querySelector('.kp');lab.insertBefore(k,lab.firstChild);lab.classList.add('kn');draw(k);
+  let drag=null;
+  inp.addEventListener('pointerdown',e=>{e.preventDefault();inp.focus({preventScroll:true});drag={x:e.clientX,y:e.clientY,v:+inp.value,moved:false};inp.setPointerCapture(e.pointerId)});
+  inp.addEventListener('pointermove',e=>{if(!drag)return;const mn=+inp.min,mx=+inp.max,st=+inp.step||1,d=(e.clientX-drag.x)-(e.clientY-drag.y),sens=e.shiftKey?600:180;
+   let v=drag.v+d/sens*(mx-mn);v=Math.round((v-mn)/st)*st+mn;v=Math.max(mn,Math.min(mx,+v.toFixed(6)));if(v!==+inp.value){inp.value=v;drag.moved=true;inp.dispatchEvent(new Event('input',{bubbles:true}))}});
+  const end=e=>{if(!drag)return;const m=drag.moved;drag=null;try{inp.releasePointerCapture(e.pointerId)}catch(_){}if(m)inp.dispatchEvent(new Event('change',{bubbles:true}))};
+  inp.addEventListener('pointerup',end);inp.addEventListener('pointercancel',end);
+  inp.addEventListener('dblclick',()=>{const d=inp.getAttribute('value');if(d!=null&&d!==inp.value){inp.value=d;inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}))}})};
+ const scan=()=>document.querySelectorAll('#fx input[type=range]').forEach(make);
+ new MutationObserver(scan).observe(document.getElementById('fx'),{childList:true,subtree:true});scan();
+ const loop=()=>{document.querySelectorAll('#fx svg.knob').forEach(draw);requestAnimationFrame(loop)};requestAnimationFrame(loop);
+})();
+
 }
