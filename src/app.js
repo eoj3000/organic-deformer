@@ -843,7 +843,7 @@ function renderStamp(){
  const row=k=>{if(!vis(k))return '';const p=SP[k];const lab=k==='size'&&(t==='scratch'||t==='slot')?L('Länge','Length'):k==='depth'&&hole?L('Tiefe','Depth'):k==='wild'&&own?L('Unruhe','Irregularity'):k==='density'&&t==='rusthole'?L('Zerfressen','Corrosion'):L(p.l,p.en);return `<label class="row r2"><span>${lab}</span><input type="range" min="${p.min}" max="${p.max}" step="${p.s}" value="${P[k]}" data-sp="${k}"><em data-o="${k}">${fmtV(P[k],p)}</em></label>`};
  const SL={shape:L('Form','Shape'),bl:L('Loch','Hole'),sty:L('Stil','Style'),rel:L('Relief','Relief'),con:L('Kontrast','Contrast'),inv:L('Motiv','Motif'),font:L('Schrift','Font'),style:L('Art','Style'),relief:L('Relief','Relief')};
  const segs=Object.entries(def.seg||{}).filter(([k])=>!(k==='rel'&&own&&P.sty)).map(([k,opts])=>opts.length>3?`<div class="sub">${SL[k]}</div><div class="stg">${opts.map((o,i)=>`<button class="chip${P[k]===i?' act':''}" data-ss="${k}" data-sv="${i}">${L(o[0],o[1])}</button>`).join('')}</div>`:`<div class="row r2 rseg"><span>${SL[k]||k}</span><div class="seg2 segw">${opts.map((o,i)=>`<button class="chip${P[k]===i?' act':''}" data-ss="${k}" data-sv="${i}">${L(o[0],o[1])}</button>`).join('')}</div></div>`).join('');
- const list=S.stamps.map((st,i)=>`<button class="chip stli${i===selSt?' act':''}" data-si="${i}">${i+1} · ${stLabel(st)} · ${fmtL(st.size)}</button>`).join('');
+ const list=S.stamps.map((st,i)=>{const is=stIss(i);return `<button class="chip stli${i===selSt?' act':''}${is?' bad':''}" data-si="${i}"${is?` title="${L(is+' Problemstellen','problem spots: '+is)}"`:''}>${i+1} · ${stLabel(st)} · ${fmtL(st.size)}${is?' · ⚠':''}</button>`}).join('');
  $('#detail').innerHTML=`<div class="dh"><b>${L('Stempel','Stamps')}</b></div>
  <p class="hint">${L('Klick: setzen · Ziehen: Objekt drehen · Mausrad: Größe · ⇧ + Mausrad: Drehung · Leertaste: neue Variante · ⌥ + Mausrad: Zoom','Click: place · Drag: rotate object · Wheel: size · ⇧ + wheel: rotation · Space: new variant · ⌥ + wheel: zoom')}</p>
  ${[[0,L('Verformung','Deform')],[1,L('Löcher','Holes')],[2,L('Eigenes Motiv','Custom')]].map(([gi,gl])=>`<div class="sub">${gl}</div><div class="stg">${STYPES.filter(x=>x.id!=='emboss'&&(x.g||0)===gi).map(x=>`<button class="chip${t===x.id?' act':''}" data-st="${x.id}"${editing?' disabled':''}>${L(x.n,x.en)}</button>`).join('')}</div>`).join('')}
@@ -852,7 +852,7 @@ function renderStamp(){
  ${t==='text'?`<label class="row r2"><span>Text</span><input type="text" class="stx" data-stx="1" maxlength="40" value="${(P.text||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}" placeholder="${L('Text eingeben','Type text')}"></label>`:''}
  ${t==='image'?`<div class="vrow" style="margin:4px 0"><button class="chip" id="stimg">${P.img?L('Anderes Bild …','Other image …'):L('Bild laden …','Load image …')}</button><span class="hint">${P.img?(IMGN[P.img]||''):L('PNG, JPG oder SVG','PNG, JPG or SVG')}</span></div>`:''}
  ${def.p.map(row).join('')}${editing?'':row('rnd')}${segs}
- <div class="sub">${L('Gesetzt','Placed')}: ${S.stamps.length}</div><div class="stl">${list||`<span class="hint">${L('Noch keine Stempel.','No stamps yet.')}</span>`}</div>
+ <div class="sub" style="display:flex;justify-content:space-between;align-items:center">${L('Gesetzt','Placed')}: ${S.stamps.length}${S.stamps.reduce((a,_,i)=>a+(stIss(i)?1:0),0)?` · <span style="color:#d02a10">${S.stamps.reduce((a,_,i)=>a+(stIss(i)?1:0),0)} ⚠</span>`:''}${S.stamps.length?`<button class="chip tlb" id="stcheck">${L('Stempel prüfen','Check stamps')}</button>`:''}</div><div class="stl">${list||`<span class="hint">${L('Noch keine Stempel.','No stamps yet.')}</span>`}</div>
  <div class="vrow" style="margin-top:6px">${editing?`<button class="chip" id="stdel">${L('Löschen','Delete')}</button><button class="chip" id="stnew">${L('Fertig','Done')}</button>`:''}${S.stamps.length?`<button class="chip" id="stclr">${L('Alle löschen','Delete all')}</button>`:''}</div>`;
  drawPreview();
 }
@@ -871,6 +871,7 @@ function stampClick(e){
  if(g('#stbtn')){stampOn=!stampOn;controls.enableZoom=!stampOn;if(stampOn){wand=false}renderer.domElement.style.cursor=stampOn?'crosshair':'';ringM.visible=false;pvMesh.visible=false;lastHit=null;pinHit=null;restHit=null;if(tmpSt){tmpSt=null;finishStamps(false)}renderStamp();return}
 
  if(g('#stimg')){imgIn.click();return}
+ if(g('#stcheck')){$('#exp').click();return}
  const b=g('[data-st]');if(b){stCur=b.dataset.st;renderStamp();if(lastHit)updateRing();return}
  const sg=g('[data-ss]');if(sg){const editing=selSt>=0&&S.stamps[selSt],P=editing?S.stamps[selSt]:scfg()[stCur];P[sg.dataset.ss]=+sg.dataset.sv;renderStamp();if(!editing&&lastHit)updateRing();if(editing){finishStamps(false);commit();saveProt();if(needsDetail(P))req()}return}
  const li=g('[data-si]');if(li){selSt=+li.dataset.si===selSt?-1:+li.dataset.si;renderStamp();return}
@@ -1308,6 +1309,23 @@ function dropSpecks(P,I){const nv=P.length/3,par=new Int32Array(nv);for(let i=0;
  for(const [k,v] of vol){if(Math.abs(v)>=5||Math.abs(v)>=mx*.5)keep.add(k);else n++}
  if(!n)return {idx:I,n:0};const out=[];for(let t=0;t<I.length;t+=3)if(keep.has(fd(I[t])))out.push(I[t],I[t+1],I[t+2]);
  return {idx:new Uint32Array(out),n}}
+
+/* Problemstellen den Stempeln zuordnen (für rote Markierung in der Stempel-Liste) */
+let STISS={key:'',n:[]};
+function stampIssues(A,G,F,TH){const st=S.stamps||[];if(!st.length){STISS={key:'',n:[]};return []}
+ const {nx,ny,nz,ox,oy,oz,v}=G,pts=[];
+ if(TH&&TH.T){const T=TH.T;for(let i=0;i<T.length;i++)if(T[i]){const ix=i%nx,iy=Math.floor(i/nx)%ny,iz=Math.floor(i/(nx*ny));pts.push(ox+(ix+.5)*v,oy+(iy+.5)*v,oz+(iz+.5)*v)}}
+ if(F){const RP=F.pos,RI=F.idx,cs=.5,hk=(x,y,z)=>(x*73856093)^(y*19349663)^(z*83492791),H=new Set();
+  for(let t=0;t<RI.length;t++){const q=3*RI[t];H.add(hk(Math.floor(RP[q]/cs),Math.floor(RP[q+1]/cs),Math.floor(RP[q+2]/cs)))}
+  for(let q=0;q<A.length;q+=3){const ix=Math.floor(A[q]/cs),iy=Math.floor(A[q+1]/cs),iz=Math.floor(A[q+2]/cs);let ok=false;
+   for(let a=-2;a<=2&&!ok;a++)for(let b=-2;b<=2&&!ok;b++)for(let c=-2;c<=2&&!ok;c++)if(H.has(hk(ix+a,iy+b,iz+c)))ok=true;
+   if(!ok)pts.push(A[q],A[q+1],A[q+2])}}
+ const fr=st.map(x=>{const f=holeFrame(x);return f?{c:f.c,e:stExt(x)+1,thru:isThru(x)}:null});
+ const n=st.map(()=>0);
+ for(let k=0;k<pts.length;k+=3){const x=pts[k],y=pts[k+1],z=pts[k+2];if(fr.some(f=>f&&f.thru&&(x-f.c[0])**2+(y-f.c[1])**2+(z-f.c[2])**2<f.e*f.e))continue;
+  let bi=-1,bd=Infinity;fr.forEach((f,i)=>{if(!f||f.thru)return;const d=Math.sqrt((x-f.c[0])**2+(y-f.c[1])**2+(z-f.c[2])**2);if(d<f.e&&d/f.e<bd){bd=d/f.e;bi=i}});if(bi>=0)n[bi]++}
+ STISS={key:JSON.stringify(st),n};if(sel==='stamp')renderStamp();return n}
+function stIss(i){const c=STISS.key===JSON.stringify(S.stamps||[])?STISS.n[i]||0:0;return c>=6?c:0}
 async function runCheck(){
  const my=++checkRun,list=$('#chk'),sum=$('#chksum'),go=$('#ego');go.disabled=true;EX=null;$('#escale').parentElement.style.display='none';
  const prog=t=>{if(my===checkRun)sum.textContent=t};
@@ -1337,6 +1355,7 @@ async function runCheck(){
   if(WPe){const tl=[],B=A;for(let t=0;t<I.length;t+=3){if(WPe[I[t]]===0&&WPe[I[t+1]]===0&&WPe[I[t+2]]===0)for(let k=0;k<3;k++){const q=3*I[t+k];tl.push(B[q],B[q+1],B[q+2])}}if(tl.length)snapTris=new Float32Array(tl)}
   const r=await remesh(G,th,prog,S.zb>0?st0.mn[1]:undefined,snapTris,carve);if(my!==checkRun)return;
   {const d=dropSpecks(r.pos,r.idx);r.idx=d.idx;r.specks=d.n}
+  {const ni=stampIssues(A,G,r,th),bad=ni.map((c,i)=>c>=6?i+1:0).filter(Boolean);if(bad.length)items.push(chkItem('bad',L('Problem-Stempel','Problem stamps'),L(`Durchstoßen oder zu dünn bei Stempel ${bad.join(', ')} – im Stempel-Bereich rot markiert. Dort Tiefe verringern oder Stempel löschen.`,`Pierced or too thin at stamp ${bad.join(', ')} – marked red in the stamp panel. Reduce depth there or delete the stamp.`)))}
   {const chi=I2=>{const vs=new Set(I2),es=new Set();for(let t=0;t<I2.length;t+=3)for(let k=0;k<3;k++){const a=I2[t+k],b=I2[t+(k+1)%3];es.add(a<b?a*4294967296+b:b*4294967296+a)}return vs.size-es.size+I2.length/3};
    const c0=chi(M.idx)+2*(S.stamps||[]).filter(isThru).length,c1=chi(r.idx);
    if(c1<c0)items.push(chkItem('bad',L('Achtung: Durchbrüche','Warning: breakthroughs'),L(`Beim Neuaufbau sind etwa ${Math.max(1,Math.round((c0-c1)/2))} ungewollte Durchbrüche entstanden – die Wand war an diesen Stellen dünner als 0,4 mm. Stempel oder Effekte dort etwas schwächer stellen oder trotzdem speichern und prüfen.`,`About ${Math.max(1,Math.round((c0-c1)/2))} unwanted breakthroughs appeared during rebuilding – the wall was thinner than 0.4 mm there. Weaken stamps or effects there, or save anyway and check.`)))}

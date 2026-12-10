@@ -62,7 +62,7 @@ export async function voxelize(A, I, minV, maxCells, prog) {
   });
   // Normale.y = (bz-az)(cx-ax)-(bx-ax)(cz-az) = -area → area>0 heißt nach unten gerichtet → Eintritt (+1)
   const N = nx * ny * nz, ins = new Uint8Array(N);
-  let overlap = 0, inverted = 0, openCols = 0;
+  let overlap = 0, inverted = 0, openCols = 0; const bad = [];
   const idxBuf = [];
   for (let iz = 0; iz < nz; iz++) {
     for (let ix = 0; ix < nx; ix++) {
@@ -74,15 +74,15 @@ export async function voxelize(A, I, minV, maxCells, prog) {
       for (let iy = 0; iy < ny; iy++) {
         const yc = oy + (iy + 0.5) * v;
         while (k < n && ys[idxBuf[k]] < yc) { w += ss[idxBuf[k]]; k++; }
-        if (w > 0) { ins[ix + nx * (iy + ny * iz)] = 1; if (w > 1) overlap++; }
-        else if (w < 0) { ins[ix + nx * (iy + ny * iz)] = 1; inverted++; }
+        if (w > 0) { ins[ix + nx * (iy + ny * iz)] = 1; if (w > 1) { overlap++; if (bad.length < 400000) bad.push(ix + nx * (iy + ny * iz)); } }
+        else if (w < 0) { ins[ix + nx * (iy + ny * iz)] = 1; inverted++; if (bad.length < 400000) bad.push(ix + nx * (iy + ny * iz)); }
       }
       while (k < n) { w += ss[idxBuf[k]]; k++; }
       if (w !== 0) openCols++;
     }
     if (prog && iz % 64 === 0) await tick();
   }
-  return {ins, nx, ny, nz, ox, oy, oz, v, overlap, inverted, openCols};
+  return {ins, nx, ny, nz, ox, oy, oz, v, overlap, inverted, openCols, bad};
 }
 
 // Dünne Stellen: Öffnung (Erosion + Dilatation) mit 6er-Nachbarschaft
@@ -206,7 +206,7 @@ export async function remesh(G, thin, prog, floorY, snapTris, carve) {
       if (hit) { Aa[q] = bx; Aa[q + 1] = by; Aa[q + 2] = bz; snapFlag[i] = 1; snapped++; }
     }
   }
-  return {pos: Aa, idx, snapped, snapFlag};
+  return {pos: Aa, idx, snapped, snapFlag, F};
 }
 
 export function surfaceStats(A, I) {
