@@ -212,7 +212,7 @@ const sun=new THREE.DirectionalLight('#fffaf2',2.6);sun.castShadow=true;sun.shad
 scene.add(sun,sun.target);
 const mat=new THREE.MeshPhysicalMaterial({color:'#efebe4',roughness:.8,vertexColors:true});
 mat.onBeforeCompile=sh=>{sh.vertexShader='attribute float cut;\nvarying float vCut;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvCut=cut;');
- sh.fragmentShader='varying float vCut;\n'+sh.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(vCut>.5)discard;')};
+ sh.fragmentShader='varying float vCut;\n'+sh.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(vCut>.5)discard;').replace('#include <color_fragment>','#include <color_fragment>\nif(vCut>.2)diffuseColor.rgb*=.28;')};
 const ghostMat=new THREE.MeshBasicMaterial({color:'#ff4f00',transparent:true,opacity:.22,depthWrite:false,depthTest:false});
 const ghostLine=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:'#0f6f67',transparent:true,opacity:.9,depthTest:false}));ghostLine.renderOrder=11;
 let geoD=new THREE.BufferGeometry(), geoO=new THREE.BufferGeometry();
@@ -566,7 +566,8 @@ let OUT0=null,N0=null,OUTK=null,bvhStale=true,tmpSt=null,pv3d=false,overCv=false
 function applyStamps(out){
  const list=(S.stamps||[]).concat(tmpSt?[tmpSt]:[]);if(!list.length)return;const B=base.pos,H=base.H,zb=Math.min(S.zb,H*.45),zt=Math.min(S.zt,H*.45),fade=Math.max(1,H*.025);
  for(const st of list){const sc=stampScalars(st);if(!sc)continue;const {vs,fs,os}=sc,dep=isThru(st)?1:st.depth;
-  for(let k=0;k<vs.length;k++){const i=vs[k],q=3*i,w=zoneW(B[q+1],H,zb,zt,fade);if(!w)continue;const m=fs[k]*dep*w;out[q]+=N0[q]*m;out[q+1]+=N0[q+1]*m;out[q+2]+=N0[q+2]*m;if(os){out[q]+=os[3*k]*w;out[q+1]+=os[3*k+1]*w;out[q+2]+=os[3*k+2]*w}}}
+  for(let k=0;k<vs.length;k++){const i=vs[k],q=3*i,w=zoneW(B[q+1],H,zb,zt,fade);if(!w)continue;const m=fs[k]*dep*w;out[q]+=N0[q]*m;out[q+1]+=N0[q+1]*m;out[q+2]+=N0[q+2]*m;if(os){out[q]+=os[3*k]*w;out[q+1]+=os[3*k+1]*w;out[q+2]+=os[3*k+2]*w}}
+  const bv=sc.bv;if(bv)for(let k=0;k<bv.length;k+=4){const q=3*bv[k],w=zoneW(B[q+1],H,zb,zt,fade);if(!w)continue;out[q]+=bv[k+1]*w;out[q+1]+=bv[k+2]*w;out[q+2]+=bv[k+3]*w}}
 }
 function finishStamps(full){
  if(!base||!OUT0||OUTK!==base.id||OUT0.length!==geoD.attributes.position.array.length){req();return}
@@ -1118,9 +1119,9 @@ function holeFrame(st){if(!OUT0||!N0)return null;const i=nearV(st.p);if(i<0)retu
  return {c,n:[nx,ny,nz],t1,t2}}
 function computeCut(out,hs){const ca=geoV.attributes.cut;if(!ca)return;const C=ca.array,src=base.cr.src,n=out.length/3;
  if(!CUTB||CUTB.length!==n)CUTB=new Float32Array(n);const cb=CUTB;cb.fill(0);
- for(const st of hs){const F=holeFrame(st);if(!F)continue;const R=st.size/2,ex=stExt(st),ee=ex*ex,d=(st.th??st.size)+Math.max(1.5,R*.35),[cx,cy,cz]=F.c,[nx,ny,nz]=F.n,[ax,ay,az]=F.t1,[bx,by,bz]=F.t2,rr=ee+d*d+9;
-  for(let i=0,q=0;i<n;i++,q+=3){const dx=out[q]-cx,dy=out[q+1]-cy,dz=out[q+2]-cz;if(dx*dx+dy*dy+dz*dz>rr)continue;const h=dx*nx+dy*ny+dz*nz;if(h>3||h<-d)continue;
-   const u=dx*ax+dy*ay+dz*az,v=dx*bx+dy*by+dz*bz;if(u*u+v*v>ee)continue;const m=holeMask(st,u,v,R);if(m>cb[i])cb[i]=m}}
+ for(const st of hs){const F=holeFrame(st);if(!F)continue;const R=st.size/2,ex=stExt(st)+1.2,ee=ex*ex,d=(st.th??st.size)+Math.max(1.5,R*.35),top=Math.max(6,R*.7),[cx,cy,cz]=F.c,[nx,ny,nz]=F.n,[ax,ay,az]=F.t1,[bx,by,bz]=F.t2,rr=ee+d*d+top*top,sr=R/(R+1.1);
+  for(let i=0,q=0;i<n;i++,q+=3){const dx=out[q]-cx,dy=out[q+1]-cy,dz=out[q+2]-cz;if(dx*dx+dy*dy+dz*dz>rr)continue;const h=dx*nx+dy*ny+dz*nz;if(h>top||h<-d)continue;
+   const u=dx*ax+dy*ay+dz*az,v=dx*bx+dy*by+dz*bz;if(u*u+v*v>ee)continue;let m=holeMask(st,u,v,R);if(m<=.5&&holeMask(st,u*sr,v*sr,R)>.5)m=Math.max(m,.3);if(m>cb[i])cb[i]=m}}
  for(let i=0;i<src.length;i++)C[i]=cb[src[i]];ca.needsUpdate=true;cutOn=hs.length>0}
 
 /* Graustufen-Vorschau */
@@ -1165,18 +1166,25 @@ function stampScalars(st){
  let e1x=ny*rz-nz*ry,e1y=nz*rx-nx*rz,e1z=nx*ry-ny*rx;const l1=Math.hypot(e1x,e1y,e1z)||1;e1x/=l1;e1y/=l1;e1z/=l1;
  const e2x=ny*e1z-nz*e1y,e2y=nz*e1x-nx*e1z,e2z=nx*e1y-ny*e1x,ca=Math.cos(st.rot*Math.PI/180),sa=Math.sin(st.rot*Math.PI/180);
  const t1x=ca*e1x+sa*e2x,t1y=ca*e1y+sa*e2y,t1z=ca*e1z+sa*e2z,t2x=ny*t1z-nz*t1y,t2y=nz*t1x-nx*t1z,t2z=nx*t1y-ny*t1x;
- const hmax=Math.max(R*.6,Math.abs(st.depth)*2+2),hmax2=Math.max(R*1.1,Math.abs(st.depth)*3+3),vs=[],fs=[],sn=st.t==='punch'||st.t==='slot',os=[];let band=0;
+ const hmax=Math.max(R*.6,Math.abs(st.depth)*2+2),hmax2=Math.max(R*1.1,Math.abs(st.depth)*3+3),back=[],bv=[],front=new Map(),hc=Math.max(.6,R/40),vs=[],fs=[],sn=st.t==='punch'||st.t==='slot',os=[];let band=0;
  if(sn){let cnt=0;const e2=ext*ext;for(let a=Math.floor((cx-ext)/cs);a<=Math.floor((cx+ext)/cs);a++)for(let b=Math.floor((cy-ext)/cs);b<=Math.floor((cy+ext)/cs);b++)for(let c2=Math.floor((cz-ext)/cs);c2<=Math.floor((cz+ext)/cs);c2++){const g=grid.get(ck(a,b,c2));if(g)for(const i of g){const dx=P[3*i]-cx,dy=P[3*i+1]-cy,dz=P[3*i+2]-cz;if(dx*dx+dy*dy+dz*dz<e2&&Math.abs(dx*nx+dy*ny+dz*nz)<hmax)cnt++}}
   band=.62*Math.sqrt(Math.PI*e2/Math.max(1,cnt))*1.07}
  for(let a=Math.floor((cx-ext)/cs);a<=Math.floor((cx+ext)/cs);a++)for(let b=Math.floor((cy-ext)/cs);b<=Math.floor((cy+ext)/cs);b++)for(let c2=Math.floor((cz-ext)/cs);c2<=Math.floor((cz+ext)/cs);c2++){const g=grid.get(ck(a,b,c2));if(!g)continue;
   for(const i of g){const dx=P[3*i]-cx,dy=P[3*i+1]-cy,dz=P[3*i+2]-cz;if(dx*dx+dy*dy+dz*dz>ext*ext)continue;
    const h=dx*nx+dy*ny+dz*nz,dn=N[3*i]*nx+N[3*i+1]*ny+N[3*i+2]*nz;let wf=1;
-   if(sn){if(Math.abs(h)>hmax||dn<.2)continue}else{if(Math.abs(h)>hmax2||dn<-.05)continue;wf=sm01((dn+.05)/.55)*sm01((hmax2-Math.abs(h))/(hmax2*.5));if(wf<1e-3)continue}
+   if(sn){if(Math.abs(h)>hmax||dn<.2)continue}else{if(Math.abs(h)>hmax2)continue;
+    if(dn<-.2){if(h<0&&st.depth>0)back.push(i,dx*t1x+dy*t1y+dz*t1z,dx*t2x+dy*t2y+dz*t2z,h);continue}
+    if(dn<-.05)continue;wf=sm01((dn+.05)/.55)*sm01((hmax2-Math.abs(h))/(hmax2*.5));if(wf<1e-3)continue}
    const u=dx*t1x+dy*t1y+dz*t1z,v=dx*t2x+dy*t2y+dz*t2z;
+   const fr=!sn&&dn>.2,kk=fr?Math.floor(u/hc)+','+Math.floor(v/hc):'';
    if(sn){const sd=holeSD(st,u,v,R);let ou=0,ov=0;if(Math.abs(sd.d)<band){const e=Math.abs(sd.d)>1e-6?.02/Math.abs(sd.d):0;ou=sd.px+(u-sd.px)*e-u;ov=sd.py+(v-sd.py)*e-v}
     const f=sd.d<0&&st.bl?-1:0;if(f||ou||ov){vs.push(i);fs.push(f);os.push(ou*t1x+ov*t2x,ou*t1y+ov*t2y,ou*t1z+ov*t2z)}continue}
-   const f=stampProfile(st,u,v,R)*wf;if(f){vs.push(i);fs.push(f)}}}
- c={vs:Int32Array.from(vs),fs:Float32Array.from(fs),os:sn?Float32Array.from(os):null};stS.set(key,c);return c;
+   const f=stampProfile(st,u,v,R)*wf;if(fr){const hn=h+Math.min(0,f)*st.depth*Math.max(.2,dn),o=front.get(kk);if(o===undefined||hn<o)front.set(kk,hn)}if(f){vs.push(i);fs.push(f)}}}
+ // Blech-Verhalten: Innenwand wird mitgedrückt, Restwand mindestens 0,8 mm
+ for(let k=0;k<back.length;k+=4){const i=back[k],u=back[k+1],v=back[k+2],h=back[k+3],gx=Math.floor(u/hc),gy=Math.floor(v/hc);let hf=Infinity;
+  for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++){const o=front.get((gx+a)+','+(gy+b));if(o!==undefined&&o<hf)hf=o}if(hf===Infinity)continue;
+  const push=h-(hf-1.0);if(push>0){bv.push(i,-nx*push,-ny*push,-nz*push)}}
+ c={vs:Int32Array.from(vs),fs:Float32Array.from(fs),os:sn?Float32Array.from(os):null,bv:bv.length?Float32Array.from(bv):null};stS.set(key,c);return c;
 }
 function clearAll(){
  M=null;base=null;base0=null;OUT0=null;fineOn=false;PF=null;protVer++;wand=false;renderer.domElement.style.cursor='';meshKey='';meshSites=[];meshSp='';siteC.k='';spC.k1='';spC.k2='';sm={key:'',pos:null};LB=null;rKey='';svg.innerHTML='';
@@ -1268,6 +1276,17 @@ async function saveFile(name,bytes){
 let EX=null,checkRun=0;
 const fm1=v=>fmtN(v,1);
 function chkItem(state,title,text){return `<li class="ci ${state}"><i></i><div><b>${title}</b><span>${text}</span></div></li>`}
+
+/* Winzige lose Splitter (< 5 mm³) nach dem Neuaufbau entfernen */
+function dropSpecks(P,I){const nv=P.length/3,par=new Int32Array(nv);for(let i=0;i<nv;i++)par[i]=i;
+ const fd=x=>{while(par[x]!==x){par[x]=par[par[x]];x=par[x]}return x};
+ for(let t=0;t<I.length;t+=3){const a=fd(I[t]),b=fd(I[t+1]),c=fd(I[t+2]);par[b]=a;par[fd(c)]=a}
+ const vol=new Map();for(let t=0;t<I.length;t+=3){const a=3*I[t],b=3*I[t+1],c=3*I[t+2],r=fd(I[t]);
+  const v=(P[a]*(P[b+1]*P[c+2]-P[b+2]*P[c+1])-P[a+1]*(P[b]*P[c+2]-P[b+2]*P[c])+P[a+2]*(P[b]*P[c+1]-P[b+1]*P[c]))/6;vol.set(r,(vol.get(r)||0)+v)}
+ let mx=0;for(const v of vol.values())mx=Math.max(mx,Math.abs(v));const keep=new Set();let n=0;
+ for(const [k,v] of vol){if(Math.abs(v)>=5||Math.abs(v)>=mx*.5)keep.add(k);else n++}
+ if(!n)return {idx:I,n:0};const out=[];for(let t=0;t<I.length;t+=3)if(keep.has(fd(I[t])))out.push(I[t],I[t+1],I[t+2]);
+ return {idx:new Uint32Array(out),n}}
 async function runCheck(){
  const my=++checkRun,list=$('#chk'),sum=$('#chksum'),go=$('#ego');go.disabled=true;EX=null;$('#escale').parentElement.style.display='none';
  const prog=t=>{if(my===checkRun)sum.textContent=t};
@@ -1281,10 +1300,10 @@ async function runCheck(){
  prog(L('Prüfe Wandstärken …','Checking wall thickness …'));await tick();
  const th=thinMask(G);
  const TH=(S.stamps||[]).filter(isThru);let carve=null,nCut=0;
- if(TH.length){const frames=TH.map(st=>{const F=holeFrame(st);if(!F)return null;const t=wallThick(F.c,F.n);F.st=st;F.R=st.size/2;F.d=(t??st.th??st.size)+Math.max(1.5,F.R*.35);return F}).filter(Boolean);nCut=frames.length;
+ if(TH.length){const frames=TH.map(st=>{const F=holeFrame(st);if(!F)return null;const t=wallThick(F.c,F.n);F.st=st;F.R=st.size/2;F.d=(t??st.th??st.size)+Math.max(1.5,F.R*.35);F.top=Math.max(6,F.R*.7);return F}).filter(Boolean);nCut=frames.length;
   carve=Fv=>{const {nx,ny,nz,ox,oy,oz,v}=G;for(const f of frames){const e=stExt(f.st)+f.d+1,[cx,cy,cz]=f.c,[nX,nY,nZ]=f.n,[ax,ay,az]=f.t1,[bx,by,bz]=f.t2,cl=(x,n)=>Math.max(0,Math.min(n-1,x));
    const x0=cl(Math.floor((cx-e-ox)/v),nx),x1=cl(Math.ceil((cx+e-ox)/v),nx),y0=cl(Math.floor((cy-e-oy)/v),ny),y1=cl(Math.ceil((cy+e-oy)/v),ny),z0=cl(Math.floor((cz-e-oz)/v),nz),z1=cl(Math.ceil((cz+e-oz)/v),nz),ee=stExt(f.st)**2;
-   for(let iz=z0;iz<=z1;iz++)for(let iy=y0;iy<=y1;iy++)for(let ix=x0;ix<=x1;ix++){const dx=ox+(ix+.5)*v-cx,dy=oy+(iy+.5)*v-cy,dz=oz+(iz+.5)*v-cz,h=dx*nX+dy*nY+dz*nZ;if(h>3||h<-f.d)continue;
+   for(let iz=z0;iz<=z1;iz++)for(let iy=y0;iy<=y1;iy++)for(let ix=x0;ix<=x1;ix++){const dx=ox+(ix+.5)*v-cx,dy=oy+(iy+.5)*v-cy,dz=oz+(iz+.5)*v-cz,h=dx*nX+dy*nY+dz*nZ;if(h>f.top||h<-f.d)continue;
     const u=dx*ax+dy*ay+dz*az,w=dx*bx+dy*by+dz*bz;if(u*u+w*w>ee)continue;if(holeMask(f.st,u,w,f.R)>.5)Fv[ix+nx*(iy+ny*iz)]=0}}}}
  const closed=!ec.open&&!ec.nonman&&!G.openCols,clean=!G.overlap&&folds<5&&!G.inverted,thick=th.count<30;
  items.push(chkItem(closed?'ok':'fix',L('Geschlossene Hülle','Closed shell'),closed?L('Hülle dicht, keine offenen Kanten.','Shell is sealed, no open edges.'):L(`${ec.open+ec.nonman+G.openCols} offene oder doppelte Kanten gefunden.`,`${ec.open+ec.nonman+G.openCols} open or duplicate edges found.`)));
@@ -1296,6 +1315,7 @@ async function runCheck(){
   const WPe=protWeights();let snapTris=null;
   if(WPe){const tl=[],B=A;for(let t=0;t<I.length;t+=3){if(WPe[I[t]]===0&&WPe[I[t+1]]===0&&WPe[I[t+2]]===0)for(let k=0;k<3;k++){const q=3*I[t+k];tl.push(B[q],B[q+1],B[q+2])}}if(tl.length)snapTris=new Float32Array(tl)}
   const r=await remesh(G,th,prog,S.zb>0?st0.mn[1]:undefined,snapTris,carve);if(my!==checkRun)return;
+  {const d=dropSpecks(r.pos,r.idx);r.idx=d.idx;r.specks=d.n}
   const ec2=edgeCheck(r.idx);
   if(ec2.open||ec2.nonman||!r.idx.length){items.push(chkItem('bad',L('Reparatur fehlgeschlagen','Repair failed'),L('Die Hülle ließ sich nicht schließen. Es wird keine Datei erstellt. Bitte Stärke der Effekte verringern.','The shell could not be closed. No file will be created. Please reduce the effect strength.')));show();prog(L('Nicht druckbar – keine Datei.','Not printable – no file.'));return}
   if(S.prot.cyl&&base0){const R=S.prot.dia/2,[y0,y1]=cylRange(),Q=r.pos,fl=r.snapFlag;

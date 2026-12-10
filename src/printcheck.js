@@ -75,7 +75,7 @@ export async function voxelize(A, I, minV, maxCells, prog) {
         const yc = oy + (iy + 0.5) * v;
         while (k < n && ys[idxBuf[k]] < yc) { w += ss[idxBuf[k]]; k++; }
         if (w > 0) { ins[ix + nx * (iy + ny * iz)] = 1; if (w > 1) overlap++; }
-        else if (w < 0) inverted++;
+        else if (w < 0) { ins[ix + nx * (iy + ny * iz)] = 1; inverted++; }
       }
       while (k < n) { w += ss[idxBuf[k]]; k++; }
       if (w !== 0) openCols++;
