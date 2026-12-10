@@ -852,8 +852,8 @@ function renderStamp(){setTimeout(updStWarn,0);
  ${t==='text'?`<label class="row r2"><span>Text</span><input type="text" class="stx" data-stx="1" maxlength="40" value="${(P.text||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}" placeholder="${L('Text eingeben','Type text')}"></label>`:''}
  ${t==='image'?`<div class="vrow" style="margin:4px 0"><button class="chip" id="stimg">${P.img?L('Anderes Bild …','Other image …'):L('Bild laden …','Load image …')}</button><span class="hint">${P.img?(IMGN[P.img]||''):L('PNG, JPG oder SVG','PNG, JPG or SVG')}</span></div>`:''}
  ${def.p.map(row).join('')}<div id="stwarn" class="stwarn" style="display:none"></div>${editing?'':row('rnd')}${segs}
- <div class="sub" style="display:flex;justify-content:space-between;align-items:center">${L('Gesetzt','Placed')}: ${S.stamps.length}${S.stamps.reduce((a,_,i)=>a+(stIss(i)?1:0),0)?` · <span style="color:#d02a10">${S.stamps.reduce((a,_,i)=>a+(stIss(i)?1:0),0)} ⚠</span>`:''}<span style="display:flex;gap:4px">${S.stamps.some((_,i)=>stIss(i)||tooDeep(S.stamps[i]))?`<button class="chip tlb" id="stdelred" style="border-color:#d02a10;color:#d02a10">${L('Alle roten löschen','Delete all red')}</button>`:''}${S.stamps.length?`<button class="chip tlb" id="stcheck">${L('Stempel prüfen','Check stamps')}</button>`:''}</span></div><div class="stl">${list||`<span class="hint">${L('Noch keine Stempel.','No stamps yet.')}</span>`}</div>
- <div class="vrow" style="margin-top:6px">${editing?`<button class="chip" id="stdel">${L('Löschen','Delete')}</button><button class="chip" id="stnew">${L('Fertig','Done')}</button>`:''}${S.stamps.length?`<button class="chip" id="stclr">${L('Alle löschen','Delete all')}</button>`:''}</div>`;
+ <div class="sub" style="display:flex;justify-content:space-between;align-items:center">${L('Gesetzt','Placed')}: ${S.stamps.length}${S.stamps.reduce((a,_,i)=>a+(stIss(i)?1:0),0)?` · <span style="color:#d02a10">${S.stamps.reduce((a,_,i)=>a+(stIss(i)?1:0),0)} ⚠</span>`:''}<span style="display:flex;gap:4px">${S.stamps.length?(S.stamps.some((_,i)=>stIss(i)||tooDeep(S.stamps[i]))?`<button class="chip tlb" id="stfix" style="background:#d02a10;border-color:#d02a10;color:#fff">${L('Rote flacher machen','Flatten red')}</button><button class="chip tlb" id="stdelred" style="border-color:#d02a10;color:#d02a10">${L('Rote löschen','Delete red')}</button>`:`<button class="chip tlb" disabled title="${L('Erst „Stempel prüfen“ klicken – dann werden zu tiefe Stempel rot markiert.','Click “Check stamps” first – too deep stamps are then marked red.')}">${L('Alle roten löschen','Delete all red')}</button>`):''}${S.stamps.length?`<button class="chip tlb" id="stcheck">${L('Stempel prüfen','Check stamps')}</button>`:''}</span></div><div class="stl">${list||`<span class="hint">${L('Noch keine Stempel.','No stamps yet.')}</span>`}</div>
+ <div class="vrow" style="margin-top:6px">${editing?`<button class="chip" id="stdel">${L('Löschen','Delete')}</button><button class="chip" id="stnew">${L('Fertig','Done')}</button>`:''}${S.stamps.length?`<button class="chip" id="stclr"${clrAsk?' style="border-color:#d02a10;color:#d02a10"':''}>${clrAsk?L('Wirklich alle löschen?','Really delete all?'):L('Alle löschen','Delete all')}</button>`:''}</div>`;
  drawPreview();
 }
 function stampInput(t,final){setTimeout(updStWarn,0);
@@ -867,13 +867,19 @@ function stampInput(t,final){setTimeout(updStWarn,0);
  if(editing){if(final){finishStamps(false);commit();saveProt()}else if(!editRaf){editRaf=requestAnimationFrame(()=>{editRaf=0;finishStamps(false)})}}
  updateRing();
 }
-let editRaf=0;
+let editRaf=0,clrAsk=false;
 function stampClick(e){
  const g=x=>e.target.closest(x);
  if(g('#stbtn')){stampOn=!stampOn;controls.enableZoom=!stampOn;if(stampOn){wand=false}renderer.domElement.style.cursor=stampOn?'crosshair':'';ringM.visible=false;pvMesh.visible=false;lastHit=null;pinHit=null;restHit=null;if(tmpSt){tmpSt=null;finishStamps(false)}renderStamp();return}
 
  if(g('#stimg')){imgIn.click();return}
  if(g('#stcheck')){$('#exp').click();return}
+ if(g('#stfix')){let n=0;const det=[];
+  S.stamps=S.stamps.map((st,i)=>{const red=stIss(i),or=tooDeep(st);if(!red&&!or)return st;const c=Object.assign({},st);
+   if(!(c.wt>0)){const F=holeFrame(c);const t=F?wallThick(F.c,F.n):null;if(t)c.wt=+t.toFixed(2)}
+   const lim=c.wt>0?Math.max(.2,deepLim(c,c.wt)-.1):c.depth;let d=Math.min(c.depth,lim);if(red)d=Math.min(d,c.depth*.6);c.depth=+Math.max(.15,d).toFixed(2);if(c.depth<st.depth){n++;if(needsDetail(c))det.push(1)}return c});
+  STISS={key:'',n:[]};selSt=-1;renderStamp();commit();saveProt();
+  toast(L(`${n} Stempel flacher gemacht – Prüfung läuft erneut …`,`${n} stamps flattened – checking again …`));setTimeout(()=>{if(det.length)deform();else finishStamps(true);$('#exp').click()},60);return}
  if(g('#stdelred')){const keep=S.stamps.filter((st,i)=>!(stIss(i)||tooDeep(st))),n=S.stamps.length-keep.length,det=S.stamps.some((st,i)=>(stIss(i)||tooDeep(st))&&needsDetail(st));S.stamps=keep;selSt=-1;STISS={key:'',n:[]};renderStamp();renderTiles();commit();saveProt();if(det)req();else finishStamps(false);toast(L(`${n} Stempel gelöscht.`,`${n} stamps deleted.`));return}
  const b=g('[data-st]');if(b){stCur=b.dataset.st;renderStamp();if(lastHit)updateRing();return}
  const sg=g('[data-ss]');if(sg){const editing=selSt>=0&&S.stamps[selSt],P=editing?S.stamps[selSt]:scfg()[stCur];P[sg.dataset.ss]=+sg.dataset.sv;renderStamp();if(!editing&&lastHit)updateRing();if(editing){finishStamps(false);commit();saveProt();if(needsDetail(P))req()}return}
@@ -881,7 +887,7 @@ function stampClick(e){
  const li=g('[data-si]');if(li){selSt=+li.dataset.si===selSt?-1:+li.dataset.si;renderStamp();return}
  if(g('#stdel')){S.stamps.splice(selSt,1);selSt=-1;renderStamp();renderTiles();finishStamps(false);commit();saveProt();return}
  if(g('#stnew')){selSt=-1;renderStamp();return}
- if(g('#stclr')){S.stamps=[];selSt=-1;renderStamp();renderTiles();finishStamps(false);commit();saveProt();toast(L('Alle Stempel gelöscht','All stamps deleted'))}
+ if(g('#stclr')){if(!clrAsk){clrAsk=true;renderStamp();setTimeout(()=>{if(clrAsk){clrAsk=false;if(sel==='stamp')renderStamp()}},6000);return}clrAsk=false;const det=S.stamps.some(needsDetail);S.stamps=[];selSt=-1;STISS={key:'',n:[]};renderStamp();renderTiles();commit();saveProt();if(det)req();else finishStamps(false);toast(L('Alle Stempel gelöscht','All stamps deleted'));return}
 }
 function pickAt(e){if(!geoV.boundsTree)geoV.computeBoundsTree({indirect:true});else if(bvhStale)geoV.boundsTree.refit();bvhStale=false;const r=renderer.domElement.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);return ray.intersectObject(meshD,false)[0]||null}
 const _tri=new THREE.Triangle(),_bc=new THREE.Vector3(),_va=new THREE.Vector3(),_vb=new THREE.Vector3(),_vc=new THREE.Vector3();
@@ -1331,7 +1337,7 @@ function stampIssues(A,G,F,TH){const st=S.stamps||[];if(!st.length){STISS={key:'
  for(let k=0;k<pts.length;k+=3){const x=pts[k],y=pts[k+1],z=pts[k+2];if(fr.some(f=>f&&f.thru&&(x-f.c[0])**2+(y-f.c[1])**2+(z-f.c[2])**2<f.e*f.e))continue;
   let bi=-1,bd=Infinity;fr.forEach((f,i)=>{if(!f||f.thru)return;const d=Math.sqrt((x-f.c[0])**2+(y-f.c[1])**2+(z-f.c[2])**2);if(d<f.e&&d/f.e<bd){bd=d/f.e;bi=i}});if(bi>=0)n[bi]++}
  STISS={key:JSON.stringify(st),n};if(sel==='stamp')renderStamp();return n}
-function deepLim(st,wt){return (st.t==='punch'||st.t==='slot')?wt-.5:wt}
+function deepLim(st,wt){return (st.t==='punch'||st.t==='slot')?wt-.8:wt}
 function tooDeep(st){return !isThru(st)&&st.wt>0&&st.depth>0&&st.depth>=deepLim(st,st.wt)}
 let curWT=0;function updStWarn(){const el=document.getElementById('stwarn');if(!el)return;const editing=selSt>=0&&S.stamps[selSt],P=editing?S.stamps[selSt]:Object.assign({t:stCur},scfg()[stCur]),wt=editing?P.wt:curWT;
  const lim=deepLim(P,wt),bad=!isThru(P)&&wt>0&&P.depth>=lim;el.textContent=bad?L(`⚠ Zu tief: Die Wand ist hier nur ${fmtL(wt)} dick – Tiefe unter ${fmtL(Math.max(.2,lim-.1))} halten.`,`⚠ Too deep: the wall here is only ${fmtL(wt)} thick – keep depth below ${fmtL(Math.max(.2,lim-.1))}.`):'';el.style.display=bad?'block':'none'}
