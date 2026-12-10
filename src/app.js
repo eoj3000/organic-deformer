@@ -5,7 +5,7 @@ import {STLLoader} from 'three/addons/loaders/STLLoader.js';
 import {OBJLoader} from 'three/addons/loaders/OBJLoader.js';
 import {ThreeMFLoader} from 'three/addons/loaders/3MFLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {zipSync, strToU8} from 'three/addons/libs/fflate.module.js';
+import {zipSync, unzipSync, strToU8, strFromU8} from 'three/addons/libs/fflate.module.js';
 import {edgeCheck, voxelize, thinMask, remesh, surfaceStats} from './printcheck.js';
 import {MeshoptSimplifier} from 'meshoptimizer/meshopt_simplifier.module.js';
 import {computeBoundsTree, disposeBoundsTree, acceleratedRaycast} from 'three-mesh-bvh';
@@ -706,8 +706,47 @@ $('#res').addEventListener('click',async e=>{const b=e.target.closest('[data-r]'
 $('#center').addEventListener('click',()=>{if(!LB){toast(L('Zuerst eine Datei laden.','Load a file first.'));return}
  const {mn,mx}=LB,cx=(mn[0]+mx[0])/2,cy=(mn[1]+mx[1])/2,cz=(mn[2]+mx[2])/2,D=Math.hypot(mx[0]-mn[0],mx[1]-mn[1],mx[2]-mn[2]);
  const dir=camera.position.clone().sub(controls.target).normalize();controls.target.set(cx,cy,cz);camera.position.set(cx,cy,cz).addScaledVector(dir,D*1.7);camera.near=D/300;camera.far=D*200;camera.updateProjectionMatrix();rKey=''});
-async function turnBy(q){if(!M)return;if((S.stamps||[]).length){S.stamps=[];selSt=-1;saveProt();toast(L('Stempel wurden entfernt (neue Lage)','Stamps removed (new orientation)'))}S.flip=(S.flip+q)%4;await rebuild(true);commit()}
+async function turnBy(q){if(!M)return;
+ const k0=(M.zUp?1:0)+S.flip,A=orient(M.raw,k0).pos,B=orient(M.raw,k0+q).pos,rt=v=>{let [x,y,z]=v;for(let t=0;t<q;t++){const yy=y;y=z;z=-yy}return [x,y,z]};
+ let ma=[0,0,0],mb=[0,0,0];const n=A.length/3;for(let i=0;i<A.length;i+=3)for(let c=0;c<3;c++){ma[c]+=A[i+c]/n;mb[c]+=B[i+c]/n}
+ const rma=rt(ma),tr=[mb[0]-rma[0],mb[1]-rma[1],mb[2]-rma[2]];
+ if((S.stamps||[]).length){S.stamps=S.stamps.map(st=>{const p=rt(st.p),nn=rt(st.n);return Object.assign({},st,{p:p.map((v,c)=>+(v+tr[c]).toFixed(3)),n:nn.map(v=>+v.toFixed(4))})});selSt=-1;stS.clear()}
+ S.flip=(S.flip+q)%4;await rebuild(true);saveProt();commit()}
 $('#flip').addEventListener('click',()=>turnBy(1));$('#flip2').addEventListener('click',()=>turnBy(2));
+/* ---------- Projekt speichern / laden ---------- */
+function bboxOf(P){const mn=[1e30,1e30,1e30],mx=[-1e30,-1e30,-1e30];for(let i=0;i<P.length;i+=3)for(let c=0;c<3;c++){const v=P[i+c];if(v<mn[c])mn[c]=v;if(v>mx[c])mx[c]=v}return {mn,mx}}
+function pfB64(){if(!PF)return '';const by=new Uint8Array(Math.ceil(PF.length/8));PF.forEach((v,i)=>{if(v)by[i>>3]|=1<<(i&7)});let b='';for(let i=0;i<by.length;i+=8192)b+=String.fromCharCode.apply(null,by.subarray(i,i+8192));return btoa(b)}
+function texPNG(id){const T=TEXD[id];if(!T)return null;const cv=document.createElement('canvas');cv.width=T.w;cv.height=T.h;const g=cv.getContext('2d'),im=g.createImageData(T.w,T.h);for(let i=0;i<T.w*T.h;i++){const v=Math.round(T.A[i]*255);im.data[4*i]=im.data[4*i+1]=im.data[4*i+2]=v;im.data[4*i+3]=255}g.putImageData(im,0,0);return cv.toDataURL('image/png')}
+$('#psave').addEventListener('click',async()=>{if(!M||!base){toast(L('Zuerst eine Datei laden.','Load a file first.'));return}
+ const bb=bboxOf(base0?base0.pos:base.pos),st=S.stamps||[];
+ const P={app:'organic-deformer',v:1,body:{name:M.name,faces:M.idx.length/3,mn:bb.mn,mx:bb.mx},
+  S:{fx:S.fx,seed:S.seed,zb:S.zb,zt:S.zt,color:S.color,gloss:S.gloss,res:S.res,flip:S.flip,prot:S.prot,stamps:st,sc:S.sc},
+  pf:pfB64(),imgs:Object.fromEntries(st.filter(x=>x.img&&IMGS[x.img]).map(x=>[x.img,IMGS[x.img]])),
+  tex:S.texImg&&TEXD[S.texImg]?{name:TEXN[S.texImg]||'',png:texPNG(S.texImg)}:null};
+ await saveFile((M.name||'objekt')+L('_projekt','_project')+'.zip',zipSync({'organic-deformer-projekt.json':strToU8(JSON.stringify(P))}))});
+const projIn=document.createElement('input');projIn.type='file';projIn.accept='.zip,.json';projIn.style.display='none';document.body.appendChild(projIn);
+$('#pload').addEventListener('click',()=>{if(!M){toast(L('Zuerst den Körper laden, auf den das Projekt soll.','First load the body the project should go on.'));return}projIn.click()});
+projIn.addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ let P=null;try{const b=new Uint8Array(await f.arrayBuffer());let txt;if(b[0]===0x50&&b[1]===0x4b){const z=unzipSync(b),k=Object.keys(z).find(n=>n.endsWith('.json'));txt=strFromU8(z[k])}else txt=new TextDecoder().decode(b);P=JSON.parse(txt)}catch(_){}
+ if(!P||P.app!=='organic-deformer'||!P.S){toast(L('Das ist keine Projektdatei des Organic Deformer.','This is not an Organic Deformer project file.'));return}
+ busy(L('Projekt wird geladen …','Loading project …'));await tick();
+ const same=P.body&&P.body.name===M.name&&P.body.faces===M.idx.length/3,Q=P.S,fx=defaults();for(const id in fx)Object.assign(fx[id],Q.fx&&Q.fx[id]);
+ const oldFlip=S.flip,oldRes=S.res;
+ Object.assign(S,{fx,seed:Q.seed??S.seed,zb:Q.zb??S.zb,zt:Q.zt??S.zt,color:Q.color??S.color,gloss:Q.gloss??S.gloss,res:Q.res??S.res,prot:Object.assign({},S.prot,Q.prot||{}),sc:Q.sc||S.sc});
+ if(same)S.flip=Q.flip||0;
+ if(P.imgs)Object.assign(IMGS,P.imgs);OM.clear();stS.clear();
+ if(P.tex&&P.tex.png){await new Promise(res=>{const im=new Image();im.onload=()=>{const id='p'+Date.now().toString(36),w=im.naturalWidth,h=im.naturalHeight,cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');g.drawImage(im,0,0);const d=g.getImageData(0,0,w,h).data,A=new Float32Array(w*h);let sm=0;for(let i=0;i<w*h;i++){A[i]=d[4*i]/255;sm+=A[i]}TEXD[id]={A,w,h,mean:sm/(w*h),b:{}};TEXN[id]=P.tex.name||'';S.texImg=id;res()};im.onerror=res;im.src=P.tex.png})}
+ const stamps=Array.isArray(Q.stamps)?Q.stamps:[];
+ if(same&&P.pf){const s2=atob(P.pf),nf=M.idx.length/3;PF=new Uint8Array(nf);for(let i=0;i<nf;i++)if(s2.charCodeAt(i>>3)&(1<<(i&7)))PF[i]=1;protVer++;wpC.k=''}
+ if(stamps.some(needsDetail)||stamps.length)fineOn=true;
+ S.stamps=same?stamps:[];selSt=-1;seedAll();
+ await rebuild(S.flip!==oldFlip);
+ if(!same&&stamps.length&&P.body){const b0=bboxOf(base.pos),A=P.body,nrm=base.nrm,Pp=base.pos;buildGrid();
+  S.stamps=stamps.map(st=>{const q=[0,1,2].map(c=>{const s0=A.mx[c]-A.mn[c]||1;return b0.mn[c]+(st.p[c]-A.mn[c])/s0*(b0.mx[c]-b0.mn[c])});let i=nearV(q);
+   if(i<0){let bd=Infinity;for(let j=0;j<Pp.length/3;j++){const d=(Pp[3*j]-q[0])**2+(Pp[3*j+1]-q[1])**2+(Pp[3*j+2]-q[2])**2;if(d<bd){bd=d;i=j}}}
+   return Object.assign({},st,{p:[Pp[3*i],Pp[3*i+1],Pp[3*i+2]].map(v=>+v.toFixed(3)),n:[nrm[3*i],nrm[3*i+1],nrm[3*i+2]].map(v=>+v.toFixed(4))})});stS.clear()}
+ renderAll();req();commit();saveProt();unbusy();
+ toast(same?L('Projekt geladen.','Project loaded.'):L('Projekt auf diesen Körper übertragen. Stempel wurden an seine Größe angepasst – bitte prüfen.','Project applied to this body. Stamps were fitted to its size – please check.'))});
 $('#save').addEventListener('click',()=>{try{localStorage.setItem('orgdef.saved',JSON.stringify({fx:S.fx,zb:S.zb,zt:S.zt,color:S.color,gloss:S.gloss}));toast(L('Einstellung gemerkt','Settings remembered'))}catch(e){toast(L('Merken ist in diesem Browser nicht möglich.','This browser cannot remember settings.'))}});
 $('#restore').addEventListener('click',()=>{let d=null;try{d=JSON.parse(localStorage.getItem('orgdef.saved'))}catch(e){}
  if(!d){toast(L('Noch nichts gemerkt.','Nothing remembered yet.'));return}const fx=defaults();for(const id in fx)Object.assign(fx[id],d.fx&&d.fx[id]);if(S.prot.locked){d.zb=S.zb;d.zt=S.zt}Object.assign(S,d,{fx});renderAll();req();commit();toast(L('Gemerkte Einstellung geladen','Remembered settings loaded'))});
@@ -1126,16 +1165,17 @@ function stampScalars(st){
  let e1x=ny*rz-nz*ry,e1y=nz*rx-nx*rz,e1z=nx*ry-ny*rx;const l1=Math.hypot(e1x,e1y,e1z)||1;e1x/=l1;e1y/=l1;e1z/=l1;
  const e2x=ny*e1z-nz*e1y,e2y=nz*e1x-nx*e1z,e2z=nx*e1y-ny*e1x,ca=Math.cos(st.rot*Math.PI/180),sa=Math.sin(st.rot*Math.PI/180);
  const t1x=ca*e1x+sa*e2x,t1y=ca*e1y+sa*e2y,t1z=ca*e1z+sa*e2z,t2x=ny*t1z-nz*t1y,t2y=nz*t1x-nx*t1z,t2z=nx*t1y-ny*t1x;
- const hmax=Math.max(R*.6,Math.abs(st.depth)*2+2),vs=[],fs=[],sn=st.t==='punch'||st.t==='slot',os=[];let band=0;
+ const hmax=Math.max(R*.6,Math.abs(st.depth)*2+2),hmax2=Math.max(R*1.1,Math.abs(st.depth)*3+3),vs=[],fs=[],sn=st.t==='punch'||st.t==='slot',os=[];let band=0;
  if(sn){let cnt=0;const e2=ext*ext;for(let a=Math.floor((cx-ext)/cs);a<=Math.floor((cx+ext)/cs);a++)for(let b=Math.floor((cy-ext)/cs);b<=Math.floor((cy+ext)/cs);b++)for(let c2=Math.floor((cz-ext)/cs);c2<=Math.floor((cz+ext)/cs);c2++){const g=grid.get(ck(a,b,c2));if(g)for(const i of g){const dx=P[3*i]-cx,dy=P[3*i+1]-cy,dz=P[3*i+2]-cz;if(dx*dx+dy*dy+dz*dz<e2&&Math.abs(dx*nx+dy*ny+dz*nz)<hmax)cnt++}}
   band=.62*Math.sqrt(Math.PI*e2/Math.max(1,cnt))*1.07}
  for(let a=Math.floor((cx-ext)/cs);a<=Math.floor((cx+ext)/cs);a++)for(let b=Math.floor((cy-ext)/cs);b<=Math.floor((cy+ext)/cs);b++)for(let c2=Math.floor((cz-ext)/cs);c2<=Math.floor((cz+ext)/cs);c2++){const g=grid.get(ck(a,b,c2));if(!g)continue;
   for(const i of g){const dx=P[3*i]-cx,dy=P[3*i+1]-cy,dz=P[3*i+2]-cz;if(dx*dx+dy*dy+dz*dz>ext*ext)continue;
-   const h=dx*nx+dy*ny+dz*nz;if(Math.abs(h)>hmax)continue;if(N[3*i]*nx+N[3*i+1]*ny+N[3*i+2]*nz<.2)continue;
+   const h=dx*nx+dy*ny+dz*nz,dn=N[3*i]*nx+N[3*i+1]*ny+N[3*i+2]*nz;let wf=1;
+   if(sn){if(Math.abs(h)>hmax||dn<.2)continue}else{if(Math.abs(h)>hmax2||dn<-.05)continue;wf=sm01((dn+.05)/.55)*sm01((hmax2-Math.abs(h))/(hmax2*.5));if(wf<1e-3)continue}
    const u=dx*t1x+dy*t1y+dz*t1z,v=dx*t2x+dy*t2y+dz*t2z;
    if(sn){const sd=holeSD(st,u,v,R);let ou=0,ov=0;if(Math.abs(sd.d)<band){const e=Math.abs(sd.d)>1e-6?.02/Math.abs(sd.d):0;ou=sd.px+(u-sd.px)*e-u;ov=sd.py+(v-sd.py)*e-v}
     const f=sd.d<0&&st.bl?-1:0;if(f||ou||ov){vs.push(i);fs.push(f);os.push(ou*t1x+ov*t2x,ou*t1y+ov*t2y,ou*t1z+ov*t2z)}continue}
-   const f=stampProfile(st,u,v,R);if(f){vs.push(i);fs.push(f)}}}
+   const f=stampProfile(st,u,v,R)*wf;if(f){vs.push(i);fs.push(f)}}}
  c={vs:Int32Array.from(vs),fs:Float32Array.from(fs),os:sn?Float32Array.from(os):null};stS.set(key,c);return c;
 }
 function clearAll(){
@@ -1314,7 +1354,7 @@ function unbusy(){$('#busy').style.display='none'}
 /* ---------- Sprache, Einheit, Drucker ---------- */
 const STAT={'Sanft':'Mild','Wild':'Wild','3D-Dateien organisch verformen':'Shape 3D files organically','Effekte':'Effects','Vorlage':'Preset','Ansicht':'View','Vorschau':'Preview','Farbe':'Color','Oberfläche':'Finish','Matt':'Matte','Glänzend':'Glossy',
 'Feinheit des Netzes':'Mesh resolution','Grob':'Coarse','Mittel':'Medium','Fein':'Fine','Sehr fein':'Very fine','Falten':'Folds','Falten automatisch glätten':'Smooth folds automatically','Maße':'Dimensions','Drucker':'Printer','Einheit':'Units',
-'Ansicht & Lage':'View & orientation','Objekt zentrieren':'Center object','Kippen 90°':'Tilt 90°','Umdrehen 180°':'Flip 180°','Einstellungen':'Settings','Merken':'Remember','Gemerkte laden':'Load remembered','Neu':'New','Zurück':'Undo','Original':'Original','Geist':'Ghost',
+'Ansicht & Lage':'View & orientation','Objekt zentrieren':'Center object','Kippen 90°':'Tilt 90°','Umdrehen 180°':'Flip 180°','Einstellungen':'Settings','Merken':'Remember','Gemerkte laden':'Load remembered','Projekt speichern':'Save project','Projekt laden …':'Load project …','Neu':'New','Zurück':'Undo','Original':'Original','Geist':'Ghost',
 'Datei laden':'Open file','Zufall':'Random','Exportieren':'Export','3D-Datei hier hineinziehen':'Drop a 3D file here','STL, OBJ oder 3MF. Die Datei bleibt auf deinem Rechner, es wird nichts hochgeladen.':'STL, OBJ or 3MF. The file stays on your computer – nothing is uploaded.',
 'Datei wählen':'Choose file','Beispiel laden':'Load example','Moment …':'One moment …','Druckprüfung & Export':'Print check & export','Auf Druckplatte verkleinern':'Scale down to fit the build plate','Dateiname':'File name',
 '3MF (für Bambu Studio)':'3MF (for Bambu Studio and other slicers)','Abbrechen':'Cancel','Speichern':'Save','Neu anfangen?':'Start over?','Das aktuelle Objekt und alle Effekte werden entfernt. Nicht exportierte Änderungen gehen verloren.':'The current object and all effects will be removed. Unexported changes will be lost.',
