@@ -567,7 +567,7 @@ function applyStamps(out,back=true){
  const list=(S.stamps||[]).concat(tmpSt?[tmpSt]:[]);if(!list.length)return;const B=base.pos,H=base.H,zb=Math.min(S.zb,H*.45),zt=Math.min(S.zt,H*.45),fade=Math.max(1,H*.025);
  for(const st of list){const sc=stampScalars(st);if(!sc)continue;const {vs,fs,os}=sc,dep=isThru(st)?1:st.depth;
   for(let k=0;k<vs.length;k++){const i=vs[k],q=3*i,w=zoneW(B[q+1],H,zb,zt,fade);if(!w)continue;const m=fs[k]*dep*w;out[q]+=N0[q]*m;out[q+1]+=N0[q+1]*m;out[q+2]+=N0[q+2]*m;if(os){out[q]+=os[3*k]*w;out[q+1]+=os[3*k+1]*w;out[q+2]+=os[3*k+2]*w}}
-  const bv=sc.bv;if(bv)for(let k=0;k<bv.length;k+=4){const q=3*bv[k],w=zoneW(B[q+1],H,zb,zt,fade);if(!w)continue;out[q]+=bv[k+1]*w;out[q+1]+=bv[k+2]*w;out[q+2]+=bv[k+3]*w}}
+  const bv=sc.bv;if(bv)for(let k=0;k<bv.length;k+=4){const q=3*bv[k],w=zoneW(B[q+1],H,zb,zt,fade)*dep;if(!w)continue;out[q]+=bv[k+1]*w;out[q+1]+=bv[k+2]*w;out[q+2]+=bv[k+3]*w}}
  // Blech-Verhalten: Innenwand nach der Gesamtdelle aller Stempel nachschieben (Restwand ≥ 1,2 mm senkrecht zur Wand)
  const PU=new Map(),NB=base.nrm;
  if(back)for(const st of list){const sc=stampScalars(st);if(!sc||!sc.bk)continue;const {b,front,hc}=sc.bk,[nx,ny,nz]=st.n;
@@ -852,7 +852,7 @@ function renderStamp(){setTimeout(updStWarn,0);
  ${t==='text'?`<label class="row r2"><span>Text</span><input type="text" class="stx" data-stx="1" maxlength="40" value="${(P.text||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}" placeholder="${L('Text eingeben','Type text')}"></label>`:''}
  ${t==='image'?`<div class="vrow" style="margin:4px 0"><button class="chip" id="stimg">${P.img?L('Anderes Bild …','Other image …'):L('Bild laden …','Load image …')}</button><span class="hint">${P.img?(IMGN[P.img]||''):L('PNG, JPG oder SVG','PNG, JPG or SVG')}</span></div>`:''}
  ${def.p.map(row).join('')}<div id="stwarn" class="stwarn" style="display:none"></div>${editing?'':row('rnd')}${segs}
- <div class="sub" style="display:flex;justify-content:space-between;align-items:center">${L('Gesetzt','Placed')}: ${S.stamps.length}${S.stamps.reduce((a,_,i)=>a+(stIss(i)?1:0),0)?` · <span style="color:#d02a10">${S.stamps.reduce((a,_,i)=>a+(stIss(i)?1:0),0)} ⚠</span>`:''}${S.stamps.length?`<button class="chip tlb" id="stcheck">${L('Stempel prüfen','Check stamps')}</button>`:''}</div><div class="stl">${list||`<span class="hint">${L('Noch keine Stempel.','No stamps yet.')}</span>`}</div>
+ <div class="sub" style="display:flex;justify-content:space-between;align-items:center">${L('Gesetzt','Placed')}: ${S.stamps.length}${S.stamps.reduce((a,_,i)=>a+(stIss(i)?1:0),0)?` · <span style="color:#d02a10">${S.stamps.reduce((a,_,i)=>a+(stIss(i)?1:0),0)} ⚠</span>`:''}<span style="display:flex;gap:4px">${S.stamps.some((_,i)=>stIss(i)||tooDeep(S.stamps[i]))?`<button class="chip tlb" id="stdelred" style="border-color:#d02a10;color:#d02a10">${L('Alle roten löschen','Delete all red')}</button>`:''}${S.stamps.length?`<button class="chip tlb" id="stcheck">${L('Stempel prüfen','Check stamps')}</button>`:''}</span></div><div class="stl">${list||`<span class="hint">${L('Noch keine Stempel.','No stamps yet.')}</span>`}</div>
  <div class="vrow" style="margin-top:6px">${editing?`<button class="chip" id="stdel">${L('Löschen','Delete')}</button><button class="chip" id="stnew">${L('Fertig','Done')}</button>`:''}${S.stamps.length?`<button class="chip" id="stclr">${L('Alle löschen','Delete all')}</button>`:''}</div>`;
  drawPreview();
 }
@@ -862,16 +862,19 @@ function stampInput(t,final){setTimeout(updStWarn,0);
   if(editing){finishStamps(false);if(final){commit();saveProt();req()}}else{drawPreview();if(lastHit)updateRing()}return}
  const k=t.dataset.sp;if(!k)return;const editing=selSt>=0&&S.stamps[selSt],P=editing?S.stamps[selSt]:scfg()[stCur];
  if(editing&&final&&needsDetail(P))req();
- P[k]=+t.value;const o=$(`#detail [data-o="${k}"]`);if(o)o.textContent=fmtV(P[k],SP[k]);if(!editing){drawPreview();if(lastHit)updateRing()}
- if(editing){finishStamps(false);if(final){commit();saveProt()}}
+ P[k]=+t.value;if(k==='depth'){const Q=editing?P:Object.assign({t:stCur},P),wt=editing?P.wt:curWT;if(wt>0&&!isThru(Q)){const mx=+Math.max(.2,deepLim(Q,wt)-.1).toFixed(2);if(P.depth>mx){P.depth=mx;t.value=mx;if(final)toast(L(`Tiefe auf ${fmtL(mx)} begrenzt – mehr hält die Wand hier nicht aus.`,`Depth limited to ${fmtL(mx)} – the wall can't take more here.`))}}}
+ const o=$(`#detail [data-o="${k}"]`);if(o)o.textContent=fmtV(P[k],SP[k]);if(!editing){drawPreview();if(lastHit)updateRing()}
+ if(editing){if(final){finishStamps(false);commit();saveProt()}else if(!editRaf){editRaf=requestAnimationFrame(()=>{editRaf=0;finishStamps(false)})}}
  updateRing();
 }
+let editRaf=0;
 function stampClick(e){
  const g=x=>e.target.closest(x);
  if(g('#stbtn')){stampOn=!stampOn;controls.enableZoom=!stampOn;if(stampOn){wand=false}renderer.domElement.style.cursor=stampOn?'crosshair':'';ringM.visible=false;pvMesh.visible=false;lastHit=null;pinHit=null;restHit=null;if(tmpSt){tmpSt=null;finishStamps(false)}renderStamp();return}
 
  if(g('#stimg')){imgIn.click();return}
  if(g('#stcheck')){$('#exp').click();return}
+ if(g('#stdelred')){const keep=S.stamps.filter((st,i)=>!(stIss(i)||tooDeep(st))),n=S.stamps.length-keep.length,det=S.stamps.some((st,i)=>(stIss(i)||tooDeep(st))&&needsDetail(st));S.stamps=keep;selSt=-1;STISS={key:'',n:[]};renderStamp();renderTiles();commit();saveProt();if(det)req();else finishStamps(false);toast(L(`${n} Stempel gelöscht.`,`${n} stamps deleted.`));return}
  const b=g('[data-st]');if(b){stCur=b.dataset.st;renderStamp();if(lastHit)updateRing();return}
  const sg=g('[data-ss]');if(sg){const editing=selSt>=0&&S.stamps[selSt],P=editing?S.stamps[selSt]:scfg()[stCur];P[sg.dataset.ss]=+sg.dataset.sv;renderStamp();if(!editing&&lastHit)updateRing();if(editing){finishStamps(false);commit();saveProt();if(needsDetail(P))req()}return}
  const dl=g('[data-del]');if(dl){const i=+dl.dataset.del,was=S.stamps[i];S.stamps.splice(i,1);if(selSt===i)selSt=-1;else if(selSt>i)selSt--;if(STISS.n.length){STISS.n.splice(i,1);STISS.key=JSON.stringify(S.stamps)}renderStamp();renderTiles();commit();saveProt();if(was&&needsDetail(was))req();else finishStamps(false);return}
@@ -895,7 +898,7 @@ function placeStamp(h){
  const c0=curStamp();if(c0.t==='image'&&!c0.img){toast(L('Zuerst ein Bild laden.','Load an image first.'));return}if(c0.t==='text'&&!(c0.text||'').trim()){toast(L('Bitte Text eingeben.','Please type some text.'));return}
  tmpSt=null;restHit=h;mvs=[];const st=Object.assign(c0,{p:hb.p.map(v=>+v.toFixed(3)),n:hb.n.map(v=>+v.toFixed(4))});
  {const t=wallThick([h.point.x,h.point.y,h.point.z],[h.face.normal.x,h.face.normal.y,h.face.normal.z]);if(isThru(st))st.th=+(t??st.size).toFixed(2);if(t)st.wt=+t.toFixed(2)}
- if(tooDeep(st))toast(L(`Achtung: Stempel ${S.stamps.length+1} ist tiefer als die Wand (${fmtL(st.wt)}).`,`Warning: stamp ${S.stamps.length+1} is deeper than the wall (${fmtL(st.wt)}).`))
+ if(tooDeep(st)){st.depth=+Math.max(.2,deepLim(st,st.wt)-.1).toFixed(2);toast(L(`Tiefe auf ${fmtL(st.depth)} begrenzt – die Wand ist hier nur ${fmtL(st.wt)} dick.`,`Depth limited to ${fmtL(st.depth)} – the wall here is only ${fmtL(st.wt)} thick.`))}
  S.stamps.push(st);rollPV(stCur);drawPreview();selSt=-1;commit();saveProt();renderStamp();renderTiles();if(needsDetail(st))req();else finishStamps(false);
 }
 const ringM=new THREE.Mesh(new THREE.RingGeometry(.93,1,72),new THREE.MeshBasicMaterial({color:'#1f9e93',transparent:true,opacity:.95,side:THREE.DoubleSide,depthTest:false}));
@@ -1180,7 +1183,7 @@ function placePreview(h){
 const stS=new Map();let stGrid={id:null};
 function buildGrid(){if(stGrid.id===base.id)return;const P=base.pos,n=P.length/3,cs=Math.max(4,base.D/30),ck=(a,b,c)=>a+','+b+','+c,g=new Map();for(let i=0;i<n;i++){const kk=ck(Math.floor(P[3*i]/cs),Math.floor(P[3*i+1]/cs),Math.floor(P[3*i+2]/cs));(g.get(kk)||g.set(kk,[]).get(kk)).push(i)}stGrid={id:base.id,g,cs}}
 function stampScalars(st){
- const key=JSON.stringify(st)+'|'+base.id;let c=stS.get(key);if(c)return c;
+ const key=JSON.stringify(st,(k,v)=>k==='depth'&&st.t!=='rusthole'?undefined:(k==='wt'||k==='th'?undefined:v))+'|'+base.id;let c=stS.get(key);if(c)return c;
  if(stS.size>400)stS.clear();
  const P=base.pos,N=base.nrm,n=P.length/3,cs=Math.max(4,base.D/30),ck=(a,b,c)=>a+','+b+','+c;
  buildGrid();
@@ -1207,7 +1210,7 @@ function stampScalars(st){
  // nur die vorderste Fläche bekommt den Stempel (nicht die gegenüberliegende Innenwand)
  for(let k=0;k<fl.length;k+=6){const i=fl[k],u=fl[k+1],v=fl[k+2],h=fl[k+3],dn=fl[k+4],wf=fl[k+5],gx=Math.floor(u/hc),gy=Math.floor(v/hc);let tp=-Infinity;
   for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const o=top0.get((gx+a)+','+(gy+b));if(o!==undefined&&o>tp)tp=o}if(h<tp-Math.max(6,Math.abs(st.depth)*2+3))continue;
-  const f=stampProfile(st,u,v,R)*wf,kk=gx+','+gy,dd=f*DD;let o=front.get(kk);if(!o)front.set(kk,o=[]);o.push(i,h);if(f)bv.push(i,nx*dd,ny*dd,nz*dd)}
+  const f=stampProfile(st,u,v,R)*wf,kk=gx+','+gy,dd=f;let o=front.get(kk);if(!o)front.set(kk,o=[]);o.push(i,h);if(f)bv.push(i,nx*dd,ny*dd,nz*dd)}
  const bk=back.length&&front.size?{b:Float32Array.from(back),front,hc}:null;
  c={vs:Int32Array.from(vs),fs:Float32Array.from(fs),os:sn?Float32Array.from(os):null,bv:bv.length?Float32Array.from(bv):null,bk};stS.set(key,c);return c;
 }
