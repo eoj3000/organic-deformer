@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Organic Deformer 6.8</title>
+<title>Organic Deformer 6.9</title>
 <style>
 /* VOICE: ruhiges Werkzeug, wenige Worte, alles auf Deutsch
    IDEA: Bryce-artige Steinkonsole, die vor einer Dämmerungs-Landschaft schwebt
@@ -43,7 +43,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 .prc input{width:100%;font:inherit;font-size:14px;color:var(--ink);background:#1c1917;border:0;border-radius:10px;padding:6px 7px;box-shadow:inset 0 2px 4px #000}
 </style>
 <div id="stage"></div>
-<header class="head stone"><h1>Organic Deformer <span class="ver">6.8</span></h1><p>3D-Dateien organisch verformen</p><div class="lang" id="lang"><button data-lang="de">DE</button><button data-lang="en">EN</button></div></header>
+<header class="head stone"><h1>Organic Deformer <span class="ver">6.9</span></h1><p>3D-Dateien organisch verformen</p><div class="lang" id="lang"><button data-lang="de">DE</button><button data-lang="en">EN</button></div></header>
 
 <style>
 .panel{position:fixed;top:96px;bottom:118px;z-index:2;overflow:auto;padding:18px;scrollbar-width:thin}
@@ -131,10 +131,9 @@ fieldset.pf{border:0;margin:0;padding:0;min-width:0}fieldset.pf:disabled{opacity
   <h3>Einheit</h3>
   <div class="seg" id="unit"><button class="chip" data-u="mm">mm</button><button class="chip" data-u="in">inch</button></div>
   <h3>Ansicht &amp; Lage</h3>
-  <div class="vrow"><button class="chip" id="center">Objekt zentrieren</button><button class="chip" id="flip">Kippen 90°</button><button class="chip" id="flip2">Umdrehen 180°</button></div>
+  <div class="vgrid"><button class="chip full" id="center">Objekt zentrieren</button><button class="chip" id="flip">Kippen 90°</button><button class="chip" id="flip2">Umdrehen 180°</button></div>
   <h3>Einstellungen</h3>
-  <div class="vrow"><button class="chip" id="psave">Projekt speichern</button><button class="chip" id="pload">Projekt laden …</button></div>
-  <div class="vrow"><button class="chip" id="save">Merken</button><button class="chip" id="restore">Gemerkte laden</button></div>
+  <div class="vgrid"><button class="chip" id="psave">Projekt speichern</button><button class="chip" id="pload">Projekt laden …</button><button class="chip" id="save">Merken</button><button class="chip" id="restore">Abrufen</button></div>
 </aside>
 
 <style>
@@ -257,6 +256,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .tlgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;max-height:300px;overflow:auto;margin-top:4px;padding:2px}
 .tli{aspect-ratio:1;padding:0;border:1.5px solid transparent;background:#e6e6e1;cursor:pointer}.tli img{display:block;width:100%;height:100%;object-fit:cover}
 .tli:hover{border-color:var(--ln)}.tli.act{border-color:var(--acc);outline:2px solid var(--acc);outline-offset:-1px}
+.vgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.vgrid .chip{width:100%;min-width:0;padding:4px 4px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vgrid .full{grid-column:1/-1}
 #fxreset{min-height:0;height:22px;padding:0 8px;border-width:2px;font-size:11.5px;line-height:18px}
 .seg2,.seg,.vrow{gap:4px}
 .lockb{border-radius:0;background:transparent;border:1.5px solid var(--ln);box-shadow:none;color:var(--ink);font-weight:500}
