@@ -568,6 +568,19 @@ function applyStamps(out){
  for(const st of list){const sc=stampScalars(st);if(!sc)continue;const {vs,fs,os}=sc,dep=isThru(st)?1:st.depth;
   for(let k=0;k<vs.length;k++){const i=vs[k],q=3*i,w=zoneW(B[q+1],H,zb,zt,fade);if(!w)continue;const m=fs[k]*dep*w;out[q]+=N0[q]*m;out[q+1]+=N0[q+1]*m;out[q+2]+=N0[q+2]*m;if(os){out[q]+=os[3*k]*w;out[q+1]+=os[3*k+1]*w;out[q+2]+=os[3*k+2]*w}}
   const bv=sc.bv;if(bv)for(let k=0;k<bv.length;k+=4){const q=3*bv[k],w=zoneW(B[q+1],H,zb,zt,fade);if(!w)continue;out[q]+=bv[k+1]*w;out[q+1]+=bv[k+2]*w;out[q+2]+=bv[k+3]*w}}
+ // Blech-Verhalten: Innenwand nach der Gesamtdelle aller Stempel nachschieben (Restwand ≥ 1,2 mm senkrecht zur Wand)
+ const PU=new Map(),NB=base.nrm;
+ for(const st of list){const sc=stampScalars(st);if(!sc||!sc.bk)continue;const {b,front,hc}=sc.bk,[nx,ny,nz]=st.n;
+  for(let k=0;k<b.length;k+=5){const i=b[k],q0=3*i,h=b[k+3],cs2=Math.max(.3,b[k+4]),gx=Math.floor(b[k+1]/hc),gy=Math.floor(b[k+2]/hc);
+   let hf=Infinity,bj=-1,bd=12.25;
+   for(let a=-2;a<=2;a++)for(let c2=-2;c2<=2;c2++){const o=front.get((gx+a)+','+(gy+c2));if(!o)continue;
+    for(let t=0;t<o.length;t+=2){const q=3*o[t];if(NB[q]*NB[q0]+NB[q+1]*NB[q0+1]+NB[q+2]*NB[q0+2]>-.3)continue;const d=(out[q]-OUT0[q])*nx+(out[q+1]-OUT0[q+1])*ny+(out[q+2]-OUT0[q+2])*nz,v=o[t+1]+Math.min(0,d);if(a>=-1&&a<=1&&c2>=-1&&c2<=1&&v<hf)hf=v;
+     const dd=(B[q]-B[q0])**2+(B[q+1]-B[q0+1])**2+(B[q+2]-B[q0+2])**2;if(dd<bd){bd=dd;bj=o[t]}}}
+   let vx=0,vy=0,vz=0;
+   if(bj>=0){const q=3*bj;vx=out[q]-OUT0[q];vy=out[q+1]-OUT0[q+1];vz=out[q+2]-OUT0[q+2]}   // dünne Wand: wie die Außenwand mitbewegen
+   else{if(hf===Infinity||hf-h>8+Math.abs(st.depth))continue;const push=h-(hf-1.3/cs2);if(push<=0)continue;vx=-nx*push;vy=-ny*push;vz=-nz*push}
+   const m2=vx*vx+vy*vy+vz*vz;if(m2<1e-6)continue;const pr=PU.get(i);if(!pr||m2>pr[0])PU.set(i,[m2,vx,vy,vz])}}
+ for(const [i,[m2,vx,vy,vz]] of PU){const q=3*i,w=zoneW(B[q+1],H,zb,zt,fade);if(!w)continue;out[q]+=vx*w;out[q+1]+=vy*w;out[q+2]+=vz*w}
 }
 function finishStamps(full){
  if(!base||!OUT0||OUTK!==base.id||OUT0.length!==geoD.attributes.position.array.length){req();return}
@@ -707,11 +720,17 @@ $('#res').addEventListener('click',async e=>{const b=e.target.closest('[data-r]'
 $('#center').addEventListener('click',()=>{if(!LB){toast(L('Zuerst eine Datei laden.','Load a file first.'));return}
  const {mn,mx}=LB,cx=(mn[0]+mx[0])/2,cy=(mn[1]+mx[1])/2,cz=(mn[2]+mx[2])/2,D=Math.hypot(mx[0]-mn[0],mx[1]-mn[1],mx[2]-mn[2]);
  const dir=camera.position.clone().sub(controls.target).normalize();controls.target.set(cx,cy,cz);camera.position.set(cx,cy,cz).addScaledVector(dir,D*1.7);camera.near=D/300;camera.far=D*200;camera.updateProjectionMatrix();rKey=''});
+function stBasis(n,rotDeg){const [nx,ny,nz]=n;let rx=0,ry=1,rz=0;if(Math.abs(ny)>.9){rx=1;ry=0}
+ let e1x=ny*rz-nz*ry,e1y=nz*rx-nx*rz,e1z=nx*ry-ny*rx;const l1=Math.hypot(e1x,e1y,e1z)||1;e1x/=l1;e1y/=l1;e1z/=l1;
+ const e2x=ny*e1z-nz*e1y,e2y=nz*e1x-nx*e1z,e2z=nx*e1y-ny*e1x,ca=Math.cos(rotDeg*Math.PI/180),sa=Math.sin(rotDeg*Math.PI/180);
+ const t1=[ca*e1x+sa*e2x,ca*e1y+sa*e2y,ca*e1z+sa*e2z];return [t1,[ny*t1[2]-nz*t1[1],nz*t1[0]-nx*t1[2],nx*t1[1]-ny*t1[0]]]}
 async function turnBy(q){if(!M)return;
  const k0=(M.zUp?1:0)+S.flip,A=orient(M.raw,k0).pos,B=orient(M.raw,k0+q).pos,rt=v=>{let [x,y,z]=v;for(let t=0;t<q;t++){const yy=y;y=z;z=-yy}return [x,y,z]};
  let ma=[0,0,0],mb=[0,0,0];const n=A.length/3;for(let i=0;i<A.length;i+=3)for(let c=0;c<3;c++){ma[c]+=A[i+c]/n;mb[c]+=B[i+c]/n}
  const rma=rt(ma),tr=[mb[0]-rma[0],mb[1]-rma[1],mb[2]-rma[2]];
- if((S.stamps||[]).length){S.stamps=S.stamps.map(st=>{const p=rt(st.p),nn=rt(st.n);return Object.assign({},st,{p:p.map((v,c)=>+(v+tr[c]).toFixed(3)),n:nn.map(v=>+v.toFixed(4))})});selSt=-1;stS.clear()}
+ if((S.stamps||[]).length){S.stamps=S.stamps.map(st=>{const p=rt(st.p),nn=rt(st.n),b0=stBasis(st.n,st.rot||0),t1=rt(b0[0]),b1=stBasis(nn,0);
+  const rot=Math.atan2(t1[0]*b1[1][0]+t1[1]*b1[1][1]+t1[2]*b1[1][2],t1[0]*b1[0][0]+t1[1]*b1[0][1]+t1[2]*b1[0][2])*180/Math.PI;
+  return Object.assign({},st,{p:p.map((v,c)=>+(v+tr[c]).toFixed(3)),n:nn.map(v=>+v.toFixed(4)),rot:+(((rot%360)+360)%360).toFixed(2)})});selSt=-1;stS.clear()}
  S.flip=(S.flip+q)%4;await rebuild(true);saveProt();commit()}
 $('#flip').addEventListener('click',()=>turnBy(1));$('#flip2').addEventListener('click',()=>turnBy(2));
 /* ---------- Projekt speichern / laden ---------- */
@@ -734,7 +753,7 @@ projIn.addEventListener('change',async e=>{const f=e.target.files[0];e.target.va
  const same=P.body&&P.body.name===M.name&&P.body.faces===M.idx.length/3,Q=P.S,fx=defaults();for(const id in fx)Object.assign(fx[id],Q.fx&&Q.fx[id]);
  const oldFlip=S.flip,oldRes=S.res;
  Object.assign(S,{fx,seed:Q.seed??S.seed,zb:Q.zb??S.zb,zt:Q.zt??S.zt,color:Q.color??S.color,gloss:Q.gloss??S.gloss,res:Q.res??S.res,prot:Object.assign({},S.prot,Q.prot||{}),sc:Q.sc||S.sc});
- if(same)S.flip=Q.flip||0;
+ S.flip=Q.flip||0;
  if(P.imgs)Object.assign(IMGS,P.imgs);OM.clear();stS.clear();
  if(P.tex&&P.tex.png){await new Promise(res=>{const im=new Image();im.onload=()=>{const id='p'+Date.now().toString(36),w=im.naturalWidth,h=im.naturalHeight,cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');g.drawImage(im,0,0);const d=g.getImageData(0,0,w,h).data,A=new Float32Array(w*h);let sm=0;for(let i=0;i<w*h;i++){A[i]=d[4*i]/255;sm+=A[i]}TEXD[id]={A,w,h,mean:sm/(w*h),b:{}};TEXN[id]=P.tex.name||'';S.texImg=id;res()};im.onerror=res;im.src=P.tex.png})}
  const stamps=Array.isArray(Q.stamps)?Q.stamps:[];
@@ -1166,25 +1185,27 @@ function stampScalars(st){
  let e1x=ny*rz-nz*ry,e1y=nz*rx-nx*rz,e1z=nx*ry-ny*rx;const l1=Math.hypot(e1x,e1y,e1z)||1;e1x/=l1;e1y/=l1;e1z/=l1;
  const e2x=ny*e1z-nz*e1y,e2y=nz*e1x-nx*e1z,e2z=nx*e1y-ny*e1x,ca=Math.cos(st.rot*Math.PI/180),sa=Math.sin(st.rot*Math.PI/180);
  const t1x=ca*e1x+sa*e2x,t1y=ca*e1y+sa*e2y,t1z=ca*e1z+sa*e2z,t2x=ny*t1z-nz*t1y,t2y=nz*t1x-nx*t1z,t2z=nx*t1y-ny*t1x;
- const hmax=Math.max(R*.6,Math.abs(st.depth)*2+2),hmax2=Math.max(R*1.1,Math.abs(st.depth)*3+3),back=[],bv=[],front=new Map(),hc=Math.max(.6,R/40),vs=[],fs=[],sn=st.t==='punch'||st.t==='slot',os=[];let band=0;
+ const hmax=Math.max(R*.6,Math.abs(st.depth)*2+2),hmax2=Math.max(R*1.1,Math.abs(st.depth)*3+3),DD=isThru(st)?1:st.depth,back=[],bv=[],fl=[],top0=new Map(),front=new Map(),hc=.6,vs=[],fs=[],sn=st.t==='punch'||st.t==='slot',os=[];let band=0;
  if(sn){let cnt=0;const e2=ext*ext;for(let a=Math.floor((cx-ext)/cs);a<=Math.floor((cx+ext)/cs);a++)for(let b=Math.floor((cy-ext)/cs);b<=Math.floor((cy+ext)/cs);b++)for(let c2=Math.floor((cz-ext)/cs);c2<=Math.floor((cz+ext)/cs);c2++){const g=grid.get(ck(a,b,c2));if(g)for(const i of g){const dx=P[3*i]-cx,dy=P[3*i+1]-cy,dz=P[3*i+2]-cz;if(dx*dx+dy*dy+dz*dz<e2&&Math.abs(dx*nx+dy*ny+dz*nz)<hmax)cnt++}}
   band=.62*Math.sqrt(Math.PI*e2/Math.max(1,cnt))*1.07}
  for(let a=Math.floor((cx-ext)/cs);a<=Math.floor((cx+ext)/cs);a++)for(let b=Math.floor((cy-ext)/cs);b<=Math.floor((cy+ext)/cs);b++)for(let c2=Math.floor((cz-ext)/cs);c2<=Math.floor((cz+ext)/cs);c2++){const g=grid.get(ck(a,b,c2));if(!g)continue;
   for(const i of g){const dx=P[3*i]-cx,dy=P[3*i+1]-cy,dz=P[3*i+2]-cz;if(dx*dx+dy*dy+dz*dz>ext*ext)continue;
    const h=dx*nx+dy*ny+dz*nz,dn=N[3*i]*nx+N[3*i+1]*ny+N[3*i+2]*nz;let wf=1;
    if(sn){if(Math.abs(h)>hmax||dn<.2)continue}else{if(Math.abs(h)>hmax2)continue;
-    if(dn<-.2){if(h<0&&st.depth>0)back.push(i,dx*t1x+dy*t1y+dz*t1z,dx*t2x+dy*t2y+dz*t2z,h);continue}
+    if(dn<-.08){if(h<0&&st.depth>0)back.push(i,dx*t1x+dy*t1y+dz*t1z,dx*t2x+dy*t2y+dz*t2z,h,-dn);continue}
     if(dn<-.05)continue;wf=sm01((dn+.05)/.55)*sm01((hmax2-Math.abs(h))/(hmax2*.5));if(wf<1e-3)continue}
    const u=dx*t1x+dy*t1y+dz*t1z,v=dx*t2x+dy*t2y+dz*t2z;
    const fr=!sn&&dn>.2,kk=fr?Math.floor(u/hc)+','+Math.floor(v/hc):'';
    if(sn){const sd=holeSD(st,u,v,R);let ou=0,ov=0;if(Math.abs(sd.d)<band){const e=Math.abs(sd.d)>1e-6?.02/Math.abs(sd.d):0;ou=sd.px+(u-sd.px)*e-u;ov=sd.py+(v-sd.py)*e-v}
     const f=sd.d<0&&st.bl?-1:0;if(f||ou||ov){vs.push(i);fs.push(f);os.push(ou*t1x+ov*t2x,ou*t1y+ov*t2y,ou*t1z+ov*t2z)}continue}
-   const f=stampProfile(st,u,v,R)*wf;if(fr){const hn=h+Math.min(0,f)*st.depth*Math.max(.2,dn),o=front.get(kk);if(o===undefined||hn<o)front.set(kk,hn)}if(f){vs.push(i);fs.push(f)}}}
- // Blech-Verhalten: Innenwand wird mitgedrückt, Restwand mindestens 0,8 mm
- for(let k=0;k<back.length;k+=4){const i=back[k],u=back[k+1],v=back[k+2],h=back[k+3],gx=Math.floor(u/hc),gy=Math.floor(v/hc);let hf=Infinity;
-  for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++){const o=front.get((gx+a)+','+(gy+b));if(o!==undefined&&o<hf)hf=o}if(hf===Infinity)continue;
-  const push=h-(hf-1.0);if(push>0){bv.push(i,-nx*push,-ny*push,-nz*push)}}
- c={vs:Int32Array.from(vs),fs:Float32Array.from(fs),os:sn?Float32Array.from(os):null,bv:bv.length?Float32Array.from(bv):null};stS.set(key,c);return c;
+   if(fr){fl.push(i,u,v,h,dn,wf);const o=top0.get(kk);if(o===undefined||h>o)top0.set(kk,h);continue}
+   const f=stampProfile(st,u,v,R)*wf;if(f){vs.push(i);fs.push(f)}}}
+ // nur die vorderste Fläche bekommt den Stempel (nicht die gegenüberliegende Innenwand)
+ for(let k=0;k<fl.length;k+=6){const i=fl[k],u=fl[k+1],v=fl[k+2],h=fl[k+3],dn=fl[k+4],wf=fl[k+5],gx=Math.floor(u/hc),gy=Math.floor(v/hc);let tp=-Infinity;
+  for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const o=top0.get((gx+a)+','+(gy+b));if(o!==undefined&&o>tp)tp=o}if(h<tp-Math.max(6,Math.abs(st.depth)*2+3))continue;
+  const f=stampProfile(st,u,v,R)*wf,kk=gx+','+gy,dd=f*DD;let o=front.get(kk);if(!o)front.set(kk,o=[]);o.push(i,h);if(f)bv.push(i,nx*dd,ny*dd,nz*dd)}
+ const bk=back.length&&front.size?{b:Float32Array.from(back),front,hc}:null;
+ c={vs:Int32Array.from(vs),fs:Float32Array.from(fs),os:sn?Float32Array.from(os):null,bv:bv.length?Float32Array.from(bv):null,bk};stS.set(key,c);return c;
 }
 function clearAll(){
  M=null;base=null;base0=null;OUT0=null;fineOn=false;PF=null;protVer++;wand=false;renderer.domElement.style.cursor='';meshKey='';meshSites=[];meshSp='';siteC.k='';spC.k1='';spC.k2='';sm={key:'',pos:null};LB=null;rKey='';svg.innerHTML='';
@@ -1316,6 +1337,9 @@ async function runCheck(){
   if(WPe){const tl=[],B=A;for(let t=0;t<I.length;t+=3){if(WPe[I[t]]===0&&WPe[I[t+1]]===0&&WPe[I[t+2]]===0)for(let k=0;k<3;k++){const q=3*I[t+k];tl.push(B[q],B[q+1],B[q+2])}}if(tl.length)snapTris=new Float32Array(tl)}
   const r=await remesh(G,th,prog,S.zb>0?st0.mn[1]:undefined,snapTris,carve);if(my!==checkRun)return;
   {const d=dropSpecks(r.pos,r.idx);r.idx=d.idx;r.specks=d.n}
+  {const chi=I2=>{const vs=new Set(I2),es=new Set();for(let t=0;t<I2.length;t+=3)for(let k=0;k<3;k++){const a=I2[t+k],b=I2[t+(k+1)%3];es.add(a<b?a*4294967296+b:b*4294967296+a)}return vs.size-es.size+I2.length/3};
+   const c0=chi(M.idx)+2*(S.stamps||[]).filter(isThru).length,c1=chi(r.idx);
+   if(c1<c0)items.push(chkItem('bad',L('Achtung: Durchbrüche','Warning: breakthroughs'),L(`Beim Neuaufbau sind etwa ${Math.max(1,Math.round((c0-c1)/2))} ungewollte Durchbrüche entstanden – die Wand war an diesen Stellen dünner als 0,4 mm. Stempel oder Effekte dort etwas schwächer stellen oder trotzdem speichern und prüfen.`,`About ${Math.max(1,Math.round((c0-c1)/2))} unwanted breakthroughs appeared during rebuilding – the wall was thinner than 0.4 mm there. Weaken stamps or effects there, or save anyway and check.`)))}
   const ec2=edgeCheck(r.idx);
   if(ec2.open||ec2.nonman||!r.idx.length){items.push(chkItem('bad',L('Reparatur fehlgeschlagen','Repair failed'),L('Die Hülle ließ sich nicht schließen. Es wird keine Datei erstellt. Bitte Stärke der Effekte verringern.','The shell could not be closed. No file will be created. Please reduce the effect strength.')));show();prog(L('Nicht druckbar – keine Datei.','Not printable – no file.'));return}
   if(S.prot.cyl&&base0){const R=S.prot.dia/2,[y0,y1]=cylRange(),Q=r.pos,fl=r.snapFlag;
