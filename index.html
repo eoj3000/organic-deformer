@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Organic Deformer 7.3</title>
+<title>Organic Deformer 7.4</title>
 <style>
 /* VOICE: ruhiges Werkzeug, wenige Worte, alles auf Deutsch
    IDEA: Bryce-artige Steinkonsole, die vor einer Dämmerungs-Landschaft schwebt
@@ -43,7 +43,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 .prc input{width:100%;font:inherit;font-size:14px;color:var(--ink);background:#1c1917;border:0;border-radius:10px;padding:6px 7px;box-shadow:inset 0 2px 4px #000}
 </style>
 <div id="stage"></div>
-<header class="head stone"><h1>Organic Deformer <span class="ver">7.3</span></h1><p>3D-Dateien organisch verformen</p><div class="lang" id="lang"><button data-lang="de">DE</button><button data-lang="en">EN</button></div></header>
+<header class="head stone"><h1>Organic Deformer <span class="ver">7.4</span></h1><p>3D-Dateien organisch verformen</p><div class="lang" id="lang"><button data-lang="de">DE</button><button data-lang="en">EN</button></div></header>
 
 <style>
 .panel{position:fixed;top:96px;bottom:118px;z-index:2;overflow:auto;padding:18px;scrollbar-width:thin}
@@ -257,6 +257,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .tli{aspect-ratio:1;padding:0;border:1.5px solid transparent;background:#e6e6e1;cursor:pointer}.tli img{display:block;width:100%;height:100%;object-fit:cover}
 .tli:hover{border-color:var(--ln)}.tli.act{border-color:var(--acc);outline:2px solid var(--acc);outline-offset:-1px}
 .vgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.vgrid .chip{width:100%;min-width:0;padding:4px 4px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vgrid .full{grid-column:1/-1}
+.strow{display:flex;gap:4px;align-items:stretch}.strow .stli{flex:1}.stx-del{flex:none;width:36px;padding:0;font-size:18px;line-height:1;border-color:#d02a10;color:#d02a10}.stx-del:hover{background:#d02a10;color:#fff}
+.stli.warn{border-color:#e07a00;color:#9a5200;background:#fdf1e2}
+.stwarn{flex:1 1 100%;margin:8px 0 2px;padding:7px 9px;border:2px solid #d02a10;background:#fbe9e5;color:#a01d08;font-size:12px;font-weight:600;line-height:1.35}
 .stli.bad{border-color:#d02a10;color:#d02a10;background:#fbe9e5}.stli.bad.act{background:#d02a10;color:#fff}
 #fxreset{min-height:0;height:22px;padding:0 8px;border-width:2px;font-size:11.5px;line-height:18px}
 .seg2,.seg,.vrow{gap:4px}
