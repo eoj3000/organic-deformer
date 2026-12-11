@@ -1,4 +1,4 @@
-# JOEZZ Organic Deformer 8.1
+# JOEZZ Organic Deformer 8.2
 
 Browser-App von Joe Zander Studio: 3D-Dateien (STL, OBJ, 3MF) laden und mit Schiebereglern organisch verformen – verdrehen, biegen, Beulen, Stacheln, Welle, Schmelzen und mehr. Vor dem Export prüft die App die Druckbarkeit (geschlossene Hülle, Überschneidungen, Wandstärke, Druckraum) und repariert automatisch. Sprache Deutsch/Englisch, Einheiten mm/inch, Druckerauswahl.
 

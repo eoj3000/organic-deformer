@@ -1001,9 +1001,9 @@ function dripProfile(st,u,v,R){
  if(a<-R*1.9||a>R*1.9+run+R||Math.abs(b)>R*2)return 0;
  // Insel
  const asp=.8+.4*h2(q,1,2),ang=Math.atan2(a,b*asp);
- const wob=1+.26*noise3(Math.cos(ang)*.6+q,Math.sin(ang)*.6,q*.1)+.07*noise3(Math.cos(ang)*1.4+q,Math.sin(ang)*1.4,q*.2+4);
+ const wob=1+.13*noise3(Math.cos(ang)*.6+q,Math.sin(ang)*.6,q*.1)+.03*noise3(Math.cos(ang)*1.4+q,Math.sin(ang)*1.4,q*.2+4);
  const rr=Math.hypot(b*asp,a)/(R*Math.max(.45,wob));
- let f=0;if(rr<1.08){const x=Math.min(1,rr),dome=Math.sqrt(1-.7*x*x),foot=sm01((1.08-rr)/.26);f=dome*foot*(.94+.06*noise3(u/R*2+q,v/R*2,1.7))*(1+.15*Math.max(-1,Math.min(1,a/R)))}
+ let f=0;if(rr<1.08){const x=Math.min(1,rr),dome=Math.sqrt(1-.88*x*x),foot=sm01((1.08-rr)/.2);f=dome*foot*(1+.12*Math.max(-1,Math.min(1,a/R)))}
  // Spritzpunkte
  const ns=Math.floor(h2(q,3,4)*5);for(let k=0;k<ns;k++){const an=h2(q,k,11)*6.283,di=R*(1.15+.55*h2(q,k,12)),sr=R*(.05+.1*h2(q,k,13)),d=Math.hypot(b-Math.cos(an)*di,a-Math.sin(an)*di)/sr;if(d<1)f=Math.max(f,(1-d*d)**1.5*.5)}
  // Läufer
@@ -1013,8 +1013,8 @@ function dripProfile(st,u,v,R){
    if(a<a0-w0*2||a>a0+Lk+w0*3)continue;const t=Math.max(0,Math.min(1,(a-a0)/Lk));
    const bc=b0+w0*(.25+.55*t)*noise3(a/(9+6*hk)+q+k*7.1,k*3.3,q*.13),w=w0*(1-.4*t),s2=Math.abs(b-bc)/w;
    const ne=1-sm01((a-a0)/(R*.9)),wn=w*(1+1.3*ne),sn=Math.abs(b-bc)/wn;
-   if(a<=a0+Lk&&sn<1){const g=(1-sn*sn)**1.1*hh*(1-.15*t)*(1+.35*ne)*sm01((a-a0+2*w0)/(2*w0));f=smax(f,g,.18)}
-   const ab=(a-(a0+Lk))/(w*1.7),bb=(b-bc)/(w*1.45),d=ab*ab+bb*bb;if(d<1)f=smax(f,(1-d)**1.2*hh*1.2,.25)}}
+   if(a<=a0+Lk&&sn<1){const g=(1-sn*sn)**.75*sm01((1-sn)/.35)*hh*(1-.15*t)*(1+.35*ne)*sm01((a-a0+2*w0)/(2*w0));f=smax(f,g,.18)}
+   const ab=(a-(a0+Lk))/(w*1.7),bb=(b-bc)/(w*1.45),d=ab*ab+bb*bb;if(d<1)f=smax(f,Math.sqrt(1-d)*sm01((1-d)/.4)*hh*1.2,.25)}}
  return f}
 /* ---------- Textur (Höhenbild rund ums Objekt) ---------- */
 const TEXD={},TEXN={};let texTV={k:'',v:null},texRad={id:null};
