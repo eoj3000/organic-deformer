@@ -325,7 +325,7 @@ function subdivideLocal(pos0,idx0,par0,sites,rad,L0,maxT){
   for(let a=-rr;a<=rr;a++)for(let b=-rr;b<=rr;b++)for(let c=-rr;c<=rr;c++){const g=grid.get(ck(gx+a,gy+b,gz+c));if(g)for(const p of g){const r=(p.r||rad)+ext,l=p.L||L0;if(l<m&&(p.x-x)**2+(p.y-y)**2+(p.z-z)**2<r*r)m=l}}return m};
  let bx0=1e30,by0=1e30,bz0=1e30,bx1=-1e30,by1=-1e30,bz1=-1e30;for(const p of sites){const r=p.r||rad;bx0=Math.min(bx0,p.x-r);by0=Math.min(by0,p.y-r);bz0=Math.min(bz0,p.z-r);bx1=Math.max(bx1,p.x+r);by1=Math.max(by1,p.y+r);bz1=Math.max(bz1,p.z+r)}
  for(let pass=0;pass<14;pass++){
-  if(I.length/3>maxT/2)break;
+  if(I.length/3-idx0.length/3>maxT)break;
   const nt=I.length/3,mids=new Map();let split=false;
   // Phase A: nur Dreiecke in der Nähe eines Stempels entscheiden, welche Kanten geteilt werden
   for(let t=0;t<nt;t++){const a=I[3*t],b=I[3*t+1],c=I[3*t+2];
@@ -364,12 +364,12 @@ function ensureMesh(){
  // nur neue Stempel dazugekommen → bestehendes Netz lokal weiter verfeinern
  if(spk===meshSp&&meshSites.length&&keys.length>meshSites.length&&meshSites.every((k,i)=>k===keys[i])&&base!==base0){
   const add=ss.slice(meshSites.length);let rad=1;add.forEach(q=>rad=Math.max(rad,q.r));
-  const r=subdivideLocal(base.pos,base.idx,base.par,add,rad,1,2000000);setBase({pos:r.pos,idx:r.idx,par:r.par,H:base0.H,D:base0.D,R:base0.R});
+  const r=subdivideLocal(base.pos,base.idx,base.par,add,rad,1,1200000);setBase({pos:r.pos,idx:r.idx,par:r.par,H:base0.H,D:base0.D,R:base0.R});
   meshKey=want;meshSites=keys;return}
  let sites=[],rad=1;
  if(on){const sp=spikeSites(),rb=f.width/100*base0.D*.25,L=Math.max(rb/(sp.length>150?6:8),base0.D/700);sp.forEach(p=>sites.push({x:p.x,y:p.y,z:p.z,r:rb*1.15,L}));rad=Math.max(rad,rb*1.15)}
  ss.forEach(q=>{sites.push(q);rad=Math.max(rad,q.r)});
- const r=subdivideLocal(base0.pos,base0.idx,base0.par,sites,rad,1,2000000);
+ const r=subdivideLocal(base0.pos,base0.idx,base0.par,sites,rad,1,1500000);
  setBase({pos:r.pos,idx:r.idx,par:r.par,H:base0.H,D:base0.D,R:base0.R});
  meshKey=want;meshSites=keys;meshSp=spk;
 }
