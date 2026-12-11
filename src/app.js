@@ -352,6 +352,7 @@ function stampSites(){
  return (S.stamps||[]).map(st=>{const R=st.size/2,ex=st.t==='scratch'?st.width:0;
   const L=['dent','bump','crush','press','fold','kink'].includes(st.t)?R/(18+(st.wild||0)/4):st.t==='knurl'?st.pitch/4:st.t==='scratch'?Math.max(.25,st.width/3):st.t==='emboss'?R/22:st.t==='rust'?R/26:st.t==='press'?R/16:R/12;
   const org=['dent','bump','crush','press','fold','kink'].includes(st.t);
+  if(st.t==='drip'){const rn=st.run??25;return {x:st.p[0],y:st.p[1]-rn*.4,z:st.p[2],r:R*1.9+rn*.65,L:Math.max(R/16,base0.D/1200,.25)}}
   return {x:st.p[0],y:st.p[1],z:st.p[2],r:R*(org?2.25:1.25)+ex,L:Math.max(L,base0.D/1200,.2)}});
 }
 let meshSites=[],meshSp='',fineOn=false;
@@ -817,6 +818,7 @@ const STYPES=[
  {id:'crush',n:'Knautsch',en:'Crushed',p:['size','depth','wild','rot'],d:{size:45,depth:7,wild:85}},
  {id:'press',n:'Eindruck',en:'Impression',p:['size','depth','wild','rot'],d:{size:25,depth:3,wild:70}},
  {id:'fold',n:'Falten',en:'Wrinkles',p:['size','depth','count','wild','rot'],seg:{style:[['Parallel','Parallel'],['Strahlen','Radial']]},d:{size:40,depth:3,count:5,style:0,wild:75}},
+ {id:'drip',n:'Farbspritzer',en:'Paint splash',p:['size','depth','run'],seg:{runs:[['Aus','Off'],['Wenige','Few'],['Viele','Many']]},d:{size:14,depth:1.2,run:25,runs:1,rnd:30}},
  {id:'kink',n:'Verbogen',en:'Bent',p:['size','depth','wild','rot'],d:{size:40,depth:6,wild:70}},
  {id:'scratch',n:'Kratzer',en:'Scratch',p:['size','width','depth','rot'],d:{size:30,depth:.6,width:1.5}},
  {id:'knurl',n:'Rändel',en:'Knurl',p:['size','pitch','depth','wild','rot'],seg:{style:[['Raute','Diamond'],['Linien','Lines']]},d:{size:30,depth:.6,pitch:2,style:0,wild:60}},
@@ -829,7 +831,7 @@ const STYPES=[
  {id:'text',g:2,n:'Text',en:'Text',p:['size','depth','wild','rot'],seg:{font:[['Grotesk','Sans'],['Serif','Serif'],['Schreibm.','Mono'],['Plakativ','Heavy']],sty:STY,rel:REL},d:{text:'ABC 123',font:0,sty:1,rel:0,size:30,depth:.8,wild:50,rnd:0}},
  {id:'image',g:2,n:'Bild / Logo',en:'Image / logo',p:['size','depth','wild','rot'],seg:{con:[['Scharf','Sharp'],['Graustufen','Grayscale']],inv:[['Dunkles','Dark parts'],['Helles','Light parts']],sty:STY,rel:REL},d:{img:'',con:0,inv:0,sty:0,rel:1,size:40,depth:.8,wild:40,rnd:0}}];
 const SP={size:{l:'Größe',en:'Size',min:2,max:120,s:.5,u:' mm'},depth:{l:'Stärke',en:'Strength',min:.1,max:15,s:.1,u:' mm'},rot:{l:'Drehung',en:'Rotation',min:0,max:360,s:1,u:'°'},rnd:{l:'Zufall',en:'Random',min:0,max:100,s:1,u:'%'},
- count:{l:'Anzahl',en:'Count',min:2,max:14,s:1,u:''},width:{l:'Breite',en:'Width',min:.3,max:6,s:.1,u:' mm'},pitch:{l:'Teilung',en:'Pitch',min:.8,max:8,s:.1,u:' mm'},density:{l:'Dichte',en:'Density',min:5,max:100,s:1,u:'%'},sw:{l:'Breite',en:'Width',min:.6,max:30,s:.1,u:' mm'},wild:{l:'Wildheit',en:'Wildness',min:0,max:100,s:1,u:'%'}};
+ count:{l:'Anzahl',en:'Count',min:2,max:14,s:1,u:''},width:{l:'Breite',en:'Width',min:.3,max:6,s:.1,u:' mm'},pitch:{l:'Teilung',en:'Pitch',min:.8,max:8,s:.1,u:' mm'},density:{l:'Dichte',en:'Density',min:5,max:100,s:1,u:'%'},sw:{l:'Breite',en:'Width',min:.6,max:30,s:.1,u:' mm'},wild:{l:'Wildheit',en:'Wildness',min:0,max:100,s:1,u:'%'},run:{l:'Läufer-Länge',en:'Drip length',min:0,max:80,s:1,u:' mm'}};
 let stampOn=false,stCur='dent',selSt=-1;
 function h2(i,j,s){const n=Math.sin(i*127.1+j*311.7+s*74.7)*43758.5453;return n-Math.floor(n)}
 function worley(x,y,s){const xi=Math.floor(x),yi=Math.floor(y);let f1=9,f2=9;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const cx=xi+a,cy=yi+b,px=cx+h2(cx,cy,s),py=cy+h2(cy,cx,s+1.3),d=Math.hypot(px-x,py-y);if(d<f1){f2=f1;f1=d}else if(d<f2)f2=d}return f2-f1}
@@ -840,8 +842,8 @@ function renderStamp(){setTimeout(updStWarn,0);
  scfg();const editing=selSt>=0&&S.stamps[selSt],t=editing?S.stamps[selSt].t:stCur,def=STYPES.find(x=>x.id===t),P=editing?S.stamps[selSt]:S.sc[t];
  const hole=HOLES.includes(t),own=t==='text'||t==='image';
  const vis=k=>!(k==='depth'&&hole&&!P.bl)&&!(k==='wild'&&own&&!P.sty);
- const row=k=>{if(!vis(k))return '';const p=SP[k];const lab=k==='size'&&(t==='scratch'||t==='slot')?L('Länge','Length'):k==='depth'&&hole?L('Tiefe','Depth'):k==='wild'&&own?L('Unruhe','Irregularity'):k==='density'&&t==='rusthole'?L('Zerfressen','Corrosion'):L(p.l,p.en);return `<label class="row r2"><span>${lab}</span><input type="range" min="${p.min}" max="${p.max}" step="${p.s}" value="${P[k]}" data-sp="${k}"><em data-o="${k}">${fmtV(P[k],p)}</em></label>`};
- const SL={shape:L('Form','Shape'),bl:L('Loch','Hole'),sty:L('Stil','Style'),rel:L('Relief','Relief'),con:L('Kontrast','Contrast'),inv:L('Motiv','Motif'),font:L('Schrift','Font'),style:L('Art','Style'),relief:L('Relief','Relief')};
+ const row=k=>{if(!vis(k))return '';const p=SP[k];const lab=k==='size'&&(t==='scratch'||t==='slot')?L('Länge','Length'):k==='depth'&&hole?L('Tiefe','Depth'):k==='wild'&&own?L('Unruhe','Irregularity'):k==='density'&&t==='rusthole'?L('Zerfressen','Corrosion'):k==='depth'&&t==='drip'?L('Höhe','Height'):L(p.l,p.en);const mx=k==='depth'&&t==='drip'?3:p.max;return `<label class="row r2"><span>${lab}</span><input type="range" min="${p.min}" max="${mx}" step="${p.s}" value="${P[k]}" data-sp="${k}"><em data-o="${k}">${fmtV(P[k],p)}</em></label>`};
+ const SL={shape:L('Form','Shape'),bl:L('Loch','Hole'),sty:L('Stil','Style'),rel:L('Relief','Relief'),con:L('Kontrast','Contrast'),inv:L('Motiv','Motif'),font:L('Schrift','Font'),style:L('Art','Style'),relief:L('Relief','Relief'),runs:L('Läufer','Drips')};
  const segs=Object.entries(def.seg||{}).filter(([k])=>!(k==='rel'&&own&&P.sty)).map(([k,opts])=>opts.length>3?`<div class="sub">${SL[k]}</div><div class="stg">${opts.map((o,i)=>`<button class="chip${P[k]===i?' act':''}" data-ss="${k}" data-sv="${i}">${L(o[0],o[1])}</button>`).join('')}</div>`:`<div class="row r2 rseg"><span>${SL[k]||k}</span><div class="seg2 segw">${opts.map((o,i)=>`<button class="chip${P[k]===i?' act':''}" data-ss="${k}" data-sv="${i}">${L(o[0],o[1])}</button>`).join('')}</div></div>`).join('');
  const list=S.stamps.map((st,i)=>{const is=stIss(i),wn=!is&&tooDeep(st);return `<span class="strow"><button class="chip stli${i===selSt?' act':''}${is?' bad':''}${wn?' warn':''}" data-si="${i}"${is||wn?` title="${is?L('Zu dünn / durchbrochen','Too thin / broken through'):L('Tiefer als die Wand','Deeper than the wall')}"`:''}>${i+1} · ${stLabel(st)} · ${fmtL(st.size)}${is||wn?' · ⚠':''}</button>${is||wn?`<button class="chip stx-del" data-del="${i}" aria-label="${L('Stempel löschen','Delete stamp')}">×</button>`:''}</span>`}).join('');
  $('#detail').innerHTML=`<div class="dh"><b>${L('Stempel','Stamps')}</b></div>
@@ -985,10 +987,34 @@ function stampProfile(st,u,v,R){
    if(!st.sty)return st.rel?a:-a;
    const b=Math.min(1,smp(m,m.B,X,Y)*m.bk),c=smp(m,m.C,X,Y),t=smp(m,m.T,X,Y)||1,W=(st.wild??50)/100;
    return -(.4*a+.6*b)*t*(1-W*.12*(.5+.5*noise3(u/R*9+st.seed%97,v/R*9,2.1)))+Math.max(0,c-a*1.3)*.5*(1+W*.6*noise3(u/R*7+st.seed%89,v/R*7,1.3))}
+  case 'drip':return dripProfile(st,u,v,R);
   case 'rust':{const e=1+.28*noise3(u/R*2+st.seed%31,v/R*2,3.1),rp=r/e;if(rp>=1.15)return 0;const m=sm01((1-rp)/.3),k=1/(R*.13),thr=.55-st.density/100*.5;
    const n1=noise3(u*k+st.seed%53,v*k,st.seed%7),pit=sm01((n1-thr)/.22),rough=.5+.5*noise3(u*k*3,v*k*3,9.3);return -(pit*.85+rough*.15)*m}
  }return 0;
 }
+
+/* Farbspritzer: erhabene Insel + Läufer Richtung Druckunterseite. DG = Schwerkraft im (u,v)-System + Stärke */
+let DG=[0,1,1];
+function smax(a,b,k){const h=Math.max(0,Math.min(1,.5+.5*(a-b)/k));return b+(a-b)*h+k*h*(1-h)}
+function dripProfile(st,u,v,R){
+ const q=st.seed%997,[gu,gv,gs]=DG,a=u*gu+v*gv,b=v*gu-u*gv,run=(st.run??25)*gs,nr=st.runs??1;
+ if(a<-R*1.9||a>R*1.9+run+R||Math.abs(b)>R*2)return 0;
+ // Insel
+ const asp=.8+.4*h2(q,1,2),ang=Math.atan2(a,b*asp);
+ const wob=1+.26*noise3(Math.cos(ang)*.6+q,Math.sin(ang)*.6,q*.1)+.07*noise3(Math.cos(ang)*1.4+q,Math.sin(ang)*1.4,q*.2+4);
+ const rr=Math.hypot(b*asp,a)/(R*Math.max(.45,wob));
+ let f=0;if(rr<1){const m=sm01((1-rr)/.3);f=Math.pow(m,.6)*(.92+.08*noise3(u/R*2+q,v/R*2,1.7))}
+ // Spritzpunkte
+ const ns=Math.floor(h2(q,3,4)*5);for(let k=0;k<ns;k++){const an=h2(q,k,11)*6.283,di=R*(1.15+.55*h2(q,k,12)),sr=R*(.05+.1*h2(q,k,13)),d=Math.hypot(b-Math.cos(an)*di,a-Math.sin(an)*di)/sr;if(d<1)f=Math.max(f,Math.pow(1-d*d,.6)*.55)}
+ // Läufer
+ if(nr>0&&run>.5){const n=nr===1?1+Math.floor(h2(q,5,6)*2):2+Math.floor(h2(q,5,7)*3);
+  for(let k=0;k<n;k++){const hk=h2(q,k,21),b0=(n===1?(hk-.5)*.6:((k+.5)/n-.5)*1.3+(hk-.5)*.3)*R,
+    a0=R*(.25+.3*h2(q,k,22)),Lk=run*(.3+.7*h2(q,k,23)),w0=Math.max(.7,R*(.11+.1*h2(q,k,24))),hh=.55+.25*h2(q,k,25);
+   if(a<a0-w0*2||a>a0+Lk+w0*3)continue;const t=Math.max(0,Math.min(1,(a-a0)/Lk));
+   const bc=b0+w0*(.25+.55*t)*noise3(a/(9+6*hk)+q+k*7.1,k*3.3,q*.13),w=w0*(1-.4*t),s2=Math.abs(b-bc)/w;
+   if(a<=a0+Lk&&s2<1){const g=Math.pow(1-s2*s2,.65)*hh*(1-.15*t);f=smax(f,g,.12)}
+   const ab=(a-(a0+Lk))/(w*1.5),bb=(b-bc)/(w*1.35),d=ab*ab+bb*bb;if(d<1)f=smax(f,Math.pow(1-d,.6)*hh*1.18,.12)}}
+ return f}
 /* ---------- Textur (Höhenbild rund ums Objekt) ---------- */
 const TEXD={},TEXN={};let texTV={k:'',v:null},texRad={id:null};
 function texData(id,soft){const T=TEXD[id];if(!T)return null;const r=Math.round(soft);if(!T.b[r])T.b[r]=blurA(T.A,T.w,T.h,r);return T}
@@ -1066,8 +1092,9 @@ var CUTB=null,cutOn=false;
 const HOLES=['punch','slot','open','rusthole'],PSH=[0,4,6,7,2,3,5],clamp01=x=>x<0?0:x>1?1:x;
 function isHole(st){return HOLES.includes(st.t)}
 function isThru(st){return HOLES.includes(st.t)&&!st.bl}
-function needsDetail(st){return HOLES.includes(st.t)||st.t==='text'||st.t==='image'}
+function needsDetail(st){return HOLES.includes(st.t)||st.t==='text'||st.t==='image'||st.t==='drip'}
 function detailSites(){return (S.stamps||[]).filter(needsDetail).map(st=>{const R=st.size/2,own=st.t==='text'||st.t==='image';
+ if(st.t==='drip'){const rn=st.run??25,w=Math.max(.7,R*.11);return {x:st.p[0],y:st.p[1]-rn*.45,z:st.p[2],r:R*1.9+rn*.6,L:Math.min(.45,Math.max(.2,w/3))}}
  const Lq=st.t==='text'?st.size/(Math.max(1,[...(st.text||'')].length)*22):st.t==='image'?st.size/130:st.t==='slot'?Math.min(st.sw,st.size)/8:st.size/90;
  return {x:st.p[0],y:st.p[1],z:st.p[2],r:R*(own?1.2:st.t==='open'||st.t==='rusthole'?1.6:1.15)+.6,L:Math.min(.45,Math.max(.14,Lq))}})}
 function holeMask(st,u,v,R){
@@ -1160,14 +1187,21 @@ function computeCut(out,hs){const ca=geoV.attributes.cut;if(!ca)return;const C=c
 const PV={};function rollPV(t){PV[t]={seed:Math.floor(Math.random()*1e6),a:Math.random()-.5,b:Math.random()-.5,c:Math.random()-.5}}
 function curStamp(){const c=scfg()[stCur];if(!PV[stCur])rollPV(stCur);const p=PV[stCur],r=c.rnd/100,st=Object.assign({},c,{t:stCur,seed:p.seed});delete st.rnd;
  st.size=+Math.max(SP.size.min,c.size*(1+p.a*.6*r)).toFixed(2);st.depth=+Math.max(SP.depth.min,c.depth*(1+p.b*.6*r)).toFixed(2);st.rot=+(((c.rot+p.c*360*r)%360+360)%360).toFixed(1);return st}
-function stExt(st){const R=st.size/2;if(st.t==='text'||st.t==='image'){const m=ownMap(st);return R*(m?Math.max(m.sx,m.sy):1.3)}
+function stExt(st){const R=st.size/2;if(st.t==='drip')return R*1.9+(st.run??25)+R*.6;if(st.t==='text'||st.t==='image'){const m=ownMap(st);return R*(m?Math.max(m.sx,m.sy):1.3)}
  if(st.t==='rusthole')return R*1.6;if(st.t==='open')return R*1.5;if(st.t==='punch'||st.t==='slot')return R*1.1+.6;
  return R*(['dent','bump','crush','press','fold','kink'].includes(st.t)?2.25:1.3)+(st.t==='scratch'?st.width*2:0)}
 const pvCanvas=document.createElement('canvas');pvCanvas.width=pvCanvas.height=192;const pvTex=new THREE.CanvasTexture(pvCanvas);pvTex.colorSpace=THREE.SRGBColorSpace;
 const pvMesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:pvTex,transparent:true,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}));
 pvMesh.renderOrder=12;pvMesh.visible=false;scene.add(pvMesh);let pvKey='',pvSt=null;
+let PVN=null;
 function drawPreview(){
- const st=curStamp(),k=JSON.stringify(st);
+ const st=curStamp();let DGp=[0,1,1];
+ if(st.t==='drip'&&PVN){const n=PVN;let rx=0,ry=1,rz=0;if(Math.abs(n.y)>.9){rx=1;ry=0}
+  const e1=new THREE.Vector3(n.y*rz-n.z*ry,n.z*rx-n.x*rz,n.x*ry-n.y*rx).normalize(),e2=new THREE.Vector3().crossVectors(n,e1),a=st.rot*Math.PI/180;
+  const t1=e1.clone().multiplyScalar(Math.cos(a)).addScaledVector(e2,Math.sin(a)),t2=new THREE.Vector3().crossVectors(n,t1),gu=-t1.y,gv=-t2.y,gl=Math.hypot(gu,gv);
+  DGp=gl>1e-4?[+(gu/gl).toFixed(3),+(gv/gl).toFixed(3),+sm01((gl-.15)/.35).toFixed(3)]:[0,1,0]}
+ const k=JSON.stringify(st)+DGp;const DG0=DG;DG=DGp;try{return drawPreview0(st,k)}finally{DG=DG0}}
+function drawPreview0(st,k){
  if(k!==pvKey){pvKey=k;pvSt=st;const N=pvCanvas.width,ext=stExt(st),R=st.size/2,F=new Float32Array(N*N);let fm=1e-6;
   const thru=isThru(st),Hm=thru?new Uint8Array(N*N):null;
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){const u=((x+.5)/N*2-1)*ext,v=(1-(y+.5)/N*2)*ext,f=stampProfile(st,u,v,R)||0;F[y*N+x]=f;if(Math.abs(f)>fm)fm=Math.abs(f);if(thru&&holeMask(st,u,v,R)>.5)Hm[y*N+x]=1}
@@ -1180,7 +1214,7 @@ function drawPreview(){
 }
 const _m4=new THREE.Matrix4();
 function placePreview(h){
- const st=drawPreview(),n=h.face.normal.clone().transformDirection(meshD.matrixWorld),ext=stExt(st);
+ const n=h.face.normal.clone().transformDirection(meshD.matrixWorld);PVN=n;const st=drawPreview(),ext=stExt(st);
  let rx=0,ry=1,rz=0;if(Math.abs(n.y)>.9){rx=1;ry=0}
  const e1=new THREE.Vector3(n.y*rz-n.z*ry,n.z*rx-n.x*rz,n.x*ry-n.y*rx).normalize(),e2=new THREE.Vector3().crossVectors(n,e1),a=st.rot*Math.PI/180;
  const t1=e1.clone().multiplyScalar(Math.cos(a)).addScaledVector(e2,Math.sin(a)),t2=new THREE.Vector3().crossVectors(n,t1);
@@ -1198,6 +1232,7 @@ function stampScalars(st){
  let e1x=ny*rz-nz*ry,e1y=nz*rx-nx*rz,e1z=nx*ry-ny*rx;const l1=Math.hypot(e1x,e1y,e1z)||1;e1x/=l1;e1y/=l1;e1z/=l1;
  const e2x=ny*e1z-nz*e1y,e2y=nz*e1x-nx*e1z,e2z=nx*e1y-ny*e1x,ca=Math.cos(st.rot*Math.PI/180),sa=Math.sin(st.rot*Math.PI/180);
  const t1x=ca*e1x+sa*e2x,t1y=ca*e1y+sa*e2y,t1z=ca*e1z+sa*e2z,t2x=ny*t1z-nz*t1y,t2y=nz*t1x-nx*t1z,t2z=nx*t1y-ny*t1x;
+ const DG0=DG;if(st.t==='drip'){const gu=-t1y,gv=-t2y,gl=Math.hypot(gu,gv);DG=gl>1e-4?[gu/gl,gv/gl,sm01((gl-.15)/.35)]:[0,1,0]}
  const hmax=Math.max(R*.6,Math.abs(st.depth)*2+2),hmax2=Math.max(R*1.1,Math.abs(st.depth)*3+3),DD=isThru(st)?1:st.depth,back=[],bv=[],fl=[],top0=new Map(),front=new Map(),hc=.6,vs=[],fs=[],sn=st.t==='punch'||st.t==='slot',os=[];let band=0;
  if(sn){let cnt=0;const e2=ext*ext;for(let a=Math.floor((cx-ext)/cs);a<=Math.floor((cx+ext)/cs);a++)for(let b=Math.floor((cy-ext)/cs);b<=Math.floor((cy+ext)/cs);b++)for(let c2=Math.floor((cz-ext)/cs);c2<=Math.floor((cz+ext)/cs);c2++){const g=grid.get(ck(a,b,c2));if(g)for(const i of g){const dx=P[3*i]-cx,dy=P[3*i+1]-cy,dz=P[3*i+2]-cz;if(dx*dx+dy*dy+dz*dz<e2&&Math.abs(dx*nx+dy*ny+dz*nz)<hmax)cnt++}}
   band=.62*Math.sqrt(Math.PI*e2/Math.max(1,cnt))*1.07}
@@ -1218,6 +1253,7 @@ function stampScalars(st){
   for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const o=top0.get((gx+a)+','+(gy+b));if(o!==undefined&&o>tp)tp=o}if(h<tp-Math.max(6,Math.abs(st.depth)*2+3))continue;
   const f=stampProfile(st,u,v,R)*wf,kk=gx+','+gy,dd=f;let o=front.get(kk);if(!o)front.set(kk,o=[]);o.push(i,h);if(f)bv.push(i,nx*dd,ny*dd,nz*dd)}
  const bk=back.length&&front.size?{b:Float32Array.from(back),front,hc}:null;
+ DG=DG0;
  c={vs:Int32Array.from(vs),fs:Float32Array.from(fs),os:sn?Float32Array.from(os):null,bv:bv.length?Float32Array.from(bv):null,bk};stS.set(key,c);return c;
 }
 function clearAll(){
@@ -1337,7 +1373,7 @@ function stampIssues(A,G,F,TH){const st=S.stamps||[];if(!st.length){STISS={key:'
  for(let k=0;k<pts.length;k+=3){const x=pts[k],y=pts[k+1],z=pts[k+2];if(fr.some(f=>f&&f.thru&&(x-f.c[0])**2+(y-f.c[1])**2+(z-f.c[2])**2<f.e*f.e))continue;
   let bi=-1,bd=Infinity;fr.forEach((f,i)=>{if(!f||f.thru)return;const d=Math.sqrt((x-f.c[0])**2+(y-f.c[1])**2+(z-f.c[2])**2);if(d<f.e&&d/f.e<bd){bd=d/f.e;bi=i}});if(bi>=0)n[bi]++}
  STISS={key:JSON.stringify(st),n};if(sel==='stamp')renderStamp();return n}
-function deepLim(st,wt){return (st.t==='punch'||st.t==='slot')?wt-.8:wt}
+function deepLim(st,wt){if(st.t==='drip')return Infinity;return (st.t==='punch'||st.t==='slot')?wt-.8:wt}
 function tooDeep(st){return !isThru(st)&&st.wt>0&&st.depth>0&&st.depth>=deepLim(st,st.wt)}
 let curWT=0;function updStWarn(){const el=document.getElementById('stwarn');if(!el)return;const editing=selSt>=0&&S.stamps[selSt],P=editing?S.stamps[selSt]:Object.assign({t:stCur},scfg()[stCur]),wt=editing?P.wt:curWT;
  const lim=deepLim(P,wt),bad=!isThru(P)&&wt>0&&P.depth>=lim;el.textContent=bad?L(`⚠ Zu tief: Die Wand ist hier nur ${fmtL(wt)} dick – Tiefe unter ${fmtL(Math.max(.2,lim-.1))} halten.`,`⚠ Too deep: the wall here is only ${fmtL(wt)} thick – keep depth below ${fmtL(Math.max(.2,lim-.1))}.`):'';el.style.display=bad?'block':'none'}
